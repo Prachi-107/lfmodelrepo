@@ -294,6 +294,7 @@
                padding: 2px 8px; font-size: 11px; cursor: pointer; font-family: "Monaco", "Courier New", monospace; }
   .code-file.active { color: var(--fg); border-color: var(--accent); background: rgba(97,175,239,.15); }
   .code-bar .grow { flex: 1; }
+  .code-bar .code-note { color: var(--muted); font-size: 11px; margin-right: 6px; }
   .rv-compile { border: 1px solid var(--border); border-radius: 6px; padding: 6px 8px; margin: 4px 0; font-size: 11px; }
   .rv-compile .row1 { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
   .rv-compile .msg-line { flex: 1 1 140px; }
@@ -304,6 +305,11 @@
   .rv-bw .row1 { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
   .rv-bw .msg-line { flex: 1 1 140px; }
   .rv-bw a { color: var(--accent); cursor: pointer; text-decoration: underline; }
+  .rv-bw details { margin: 4px 0 2px; }
+  .rv-bw summary { cursor: pointer; color: var(--muted); }
+  .rv-mtdiff { margin: 4px 0 0; padding: 6px 8px; max-height: 360px; overflow: auto; border: 1px solid var(--border);
+               border-radius: 4px; font-family: "Monaco", "Courier New", monospace; font-size: 11px; line-height: 1.4;
+               white-space: pre; }
   .rv-item .fix { color: var(--muted); }
   .run-form { display: flex; flex-wrap: wrap; gap: 6px 10px; margin-top: 6px; }
   .run-form label { display: flex; flex-direction: column; gap: 2px; font-size: 10px; color: var(--muted); }
@@ -1325,12 +1331,20 @@ function makeGraphPane(key) {
 
 const graphPanes = { ini: makeGraphPane("ini"), cpp: makeGraphPane("cpp") };
 
-// ---- C++ code viewer: one tab per generated file (.h first, then .cpp) ----
+// ---- C++ code viewer: one tab per generated file ----
+// The model's own files first (.h, then .cpp), then the backward passes written
+// for it (layers/), then the training program Fine-tune builds
+// (review.training_program, made by the engine for each fine-tune).
 const codeFiles = new Map();
 let codeSelected = null;
 let codeAutoSelect = true;      // show the header first until the user picks a tab
 
-function codeRank(n) { return n.endsWith(".h") ? 0 : n.endsWith(".cpp") ? 1 : 2; }
+function isTrainingProgram(n) { return !!(currentReview && n && n === currentReview.training_program); }
+
+function codeRank(n) {
+  const group = isTrainingProgram(n) ? 2 : n.includes("/") ? 1 : 0;
+  return group * 3 + (n.endsWith(".h") ? 0 : n.endsWith(".cpp") ? 1 : 2);
+}
 
 function renderCodeBar() {
   const bar = document.getElementById("codeBar");
@@ -1340,6 +1354,7 @@ function renderCodeBar() {
   bar.innerHTML = names.map((n) =>
       `<button class="code-file${n === codeSelected ? " active" : ""}" data-file="${escapeHtml(n)}">${escapeHtml(n)}</button>`).join("") +
     '<span class="grow"></span>' +
+    (isTrainingProgram(codeSelected) ? '<span class="code-note" title="The workbench makes this file for each fine-tune; Export training code (Review tab) saves a copy to build yourself">Training program, made for each fine-tune</span>' : "") +
     (filePath ? '<button class="rv-btn" id="codeOpen" title="Open this file in the editor">✎ Open</button>' : "") +
     compileButtonHtml("codeCompile");
   bar.querySelectorAll(".code-file").forEach((b) => {
@@ -1368,6 +1383,7 @@ function addCodeFile(name, content) {
 function keepReviewFiles(review) {
   const names = new Set(Object.keys(review.files || {}).filter((n) => /\.(h|cpp)$/.test(n) && !n.startsWith("register_")));
   if (!names.size) return;
+  if (review.training_program) names.add(review.training_program);
   for (const n of [...codeFiles.keys()]) if (!names.has(n)) codeFiles.delete(n);
   if (!codeFiles.has(codeSelected)) {
     codeSelected = null;
@@ -1576,6 +1592,8 @@ function trainingSectionHtml(review) {
       + (t.wiring || []).map((w) => item("✖", w.replace(/^training: /, ""), "rv-err")).join("")
       + (t.attention || []).map((a) => item("✖", `mha_core cannot train with ${a}`, "rv-err")).join("")
       + backwardHtml(review, t)
+      + makeTrainableHtml(review, t)
+      + exportTrainingHtml(review, t)
       + (t.loss ? item("·", t.loss === "full_sequence"
         ? "Loss: next-token at every position (tied embeddings)."
         : "Loss: the last token of each sequence (untied lm_head); training sequences are packed without padding.") : "");
@@ -1623,12 +1641,90 @@ function backwardHtml(review, t) {
   }).join("");
 }
 
+// Make trainable: a whole-model copy (LFM2, Gemma4) is upstream's C++ without
+// the LoRA / FOR_TRAINING wiring. The Claude CLI proposes the edit
+// (knowledge/make_trainable.py), checked by Training readiness and a compile
+// in Docker; the model's files change only when you apply it, and Undo puts
+// them back. review.make_trainable keeps the proposal and its diff.
+function makeTrainableHtml(review, t) {
+  const m = review.make_trainable;
+  const fixes = (t && t.graph_fixes) || [];
+  if (!t || !t.whole_model || (!m && !fixes.length)) return "";
+  const item = (mark, text, cls) => `<div class="rv-item${cls ? " " + cls : ""}"><span class="mk">${mark}</span><span>${escapeHtml(text)}</span></div>`;
+  const off = reviewBusy ? " disabled" : "";
+  const button = (step, label, title) => `<button class="rv-btn" data-mtstep="${step}" title="${escapeHtml(title)}"${off}>${label}</button>`;
+  const pending = m && !m.applied && m.status === "passed";
+  const make = fixes.length ? button("propose", m && m.status !== "undone" && m.status !== "discarded" && !m.applied ? "↻ Make again" : "✎ Make trainable (Claude)",
+    "The Claude CLI edits the copied graph code for LoRA training; Training readiness and a compile in Docker check it (at most 3 attempts). Nothing changes until you apply it.") : "";
+  const canUndo = m && (m.applied || (m.last_applied && m.last_applied.before && Object.keys(m.last_applied.before).length));
+  const undo = canUndo ? button("undo", "↶ Undo", "Put back the files the applied edit replaced") : "";
+  if (!m) {
+    return `<div class="rv-bw"><div class="row1"><span class="msg-line">! This model is a copy of upstream's code without the LoRA wiring (${fixes.length} problem(s) above). The Claude CLI can make the edit; Training readiness and a compile in Docker check it, and nothing changes until you apply it.</span>${make}</div></div>`;
+  }
+  const by = (who) => who ? ` by ${who}` : "";
+  const line = m.applied ? `✓ Make trainable applied${by(m.applied_by)}. Compile, Verify and Verify training run again on the edited files.`
+    : pending ? `Make trainable: the edit passed every check (attempt ${m.attempts}; +${m.added} −${m.removed} lines). Apply it to replace the model's files (they are kept for Undo).`
+    : m.status === "discarded" ? `Make trainable: the proposal was discarded${by((m.discarded || "").split(":")[0])}.`
+    : m.status === "undone" ? `Make trainable: undone${by(m.undone_by)}; the files from before the edit are back.`
+    : m.status === "no_change" ? `✖ Make trainable: Claude's reply changed nothing (${m.attempts} attempt(s)).`
+    : `✖ Make trainable: no edit passed after ${m.attempts} attempt(s).`;
+  const apply = pending ? button("apply", "✔ Apply", "Replace the model's files with these exact ones (the old ones are kept for Undo)") : "";
+  const discard = pending ? button("discard", "✖ Discard", "Drop this proposal; the model's files stay as they are") : "";
+  const compile = m.compile || {};
+  const rows = (m.applied || pending ? [] : (m.errors || []).slice(0, 5).map((e) => item("✖", e, "rv-err")))
+    .concat(pending ? [item(compile.status === "ok" ? "✓" : "·", compile.status === "ok" ? "Compiles in the Docker build."
+      : compile.status === "skipped" ? "Compile skipped (the Docker build is not set up): Compile checks it after Apply." : `Compile: ${compile.status || "not run"}`)] : [])
+    .concat(pending || m.applied ? (m.beyond || []).map((b) => item("!", `Still blocks training afterwards: ${b}`)) : [])
+    .join("");
+  const diff = m.diff && !m.applied && m.status !== "undone" ? `<details><summary>Diff (+${m.added} −${m.removed} lines)</summary><pre class="rv-mtdiff">${
+    m.diff.split("\n").map((l) => {
+      const cls = l.startsWith("+") && !l.startsWith("+++") ? "d-add" : l.startsWith("-") && !l.startsWith("---") ? "d-del" : "";
+      return cls ? `<span class="${cls}">${escapeHtml(l)}</span>` : escapeHtml(l) + "\n";
+    }).join("")}</pre></details>` : "";
+  const files = Object.entries(m.files || {}).filter(() => pending).map(([name, path]) =>
+    `<a data-bwfile="${escapeHtml(path)}">${escapeHtml(name)}</a>`).join(" · ");
+  return `<div class="rv-bw"><div class="row1"><span class="msg-line">${escapeHtml(line)}</span>${apply}${discard}${undo}${make}</div>`
+    + rows + diff + (files ? `<div class="rv-item"><span class="mk">·</span><span>Proposed files: ${files}</span></div>` : "") + `</div>`;
+}
+
+// Export training code (knowledge/export_training.py): the model's C++, its
+// backward passes, the training program, a meson.build, the weight converter
+// and the data tool, written to generated/<slug>/training_export to build and
+// train without the workbench. review.training_export keeps the last export;
+// the engine says whether it still matches the files (training_export_current).
+function exportTrainingHtml(review, t) {
+  if (!t || t.status !== "ready") return "";
+  const e = review.training_export;
+  const item = (mark, text, cls) => `<div class="rv-item${cls ? " " + cls : ""}"><span class="mk">${mark}</span><span>${text}</span></div>`;
+  const off = reviewBusy ? " disabled" : "";
+  const btn = `<button class="rv-btn" data-exporttraining="1" title="Write the training code, a meson.build, the weight converter and the data tool to ${escapeHtml(review.slug ? "generated/" + review.slug + "/" : "")}training_export, to build and train without the workbench"${off}>${e ? "⤓ Export again" : "⤓ Export training code"}</button>`;
+  if (!e) {
+    return `<div class="rv-bw"><div class="row1"><span class="msg-line">Export the training code (the model's C++, the training program, a meson.build, the weight converter and the data tool) to build and train without the workbench.</span>${btn}</div></div>`;
+  }
+  const when = String(e.at || "").replace("T", " ").slice(0, 16);
+  const current = review.training_export_current !== false;
+  const line = (current ? "✓ " : "! ") + `Training code exported ${when} (${e.files} files)`
+    + (current ? "." : ": the model's files or the training program changed since. Export again.");
+  const link = (path, name) => path ? `<a data-bwfile="${escapeHtml(path)}">${escapeHtml(name)}</a>` : "";
+  const name = (path) => String(path || "").split(/[\\/]/).pop();
+  const files = [link(e.readme, "README.md"), link(e.program, name(e.program)), link(e.meson, "meson.build"),
+                 link(e.dir, "the folder")].filter(Boolean).join(" · ");
+  const checks = e.verified && e.training_checked ? item("✓", "Verify and Verify training had passed on these files.")
+    : item("!", escapeHtml(!e.verified ? "Verify had not passed on these files when they were exported."
+                                       : "Verify training had not passed on these files when they were exported."));
+  const tokenizer = e.tokenizer ? "" : item("!", "The model's tokenizer was not on this computer: copy its tokenizer files into the export's model/ folder (README.md, step 2).");
+  return `<div class="rv-bw"><div class="row1"><span class="msg-line">${escapeHtml(line)}</span>${btn}</div>`
+    + checks + tokenizer + item("·", `Open: ${files}`) + `</div>`;
+}
+
 function wireBackwardButtons() {
   const each = (attr, fn) => document.querySelectorAll(`#reviewBody [${attr}]`).forEach((el) => { el.onclick = () => fn(el); });
   each("data-bwwrite", (el) => codegenAction("writebackward", el.dataset.bwwrite));
   each("data-bwapprove", (el) => codegenAction("approvebackward", el.dataset.bwapprove));
   each("data-bwreject", (el) => codegenAction("rejectbackward", el.dataset.bwreject));
   each("data-bwfile", (el) => vscode.postMessage({ type: "openPath", path: el.dataset.bwfile }));
+  each("data-mtstep", (el) => codegenAction("maketrainable", el.dataset.mtstep === "propose" ? "" : el.dataset.mtstep));
+  each("data-exporttraining", () => codegenAction("exporttraining", ""));
 }
 
 // ---- Fine-tune (LoRA): knowledge/verify_train.py, then knowledge/train_model.py ----
@@ -2457,7 +2553,8 @@ function codegenAction(action, partId, run) {
   setReviewBusy(true, action);
   vscode.postMessage({ type: "codegenAction", action, partId, run,
                        comment: ["recheck", "compile", "fixcompile", "verify", "fixverify", "run", "trainready", "verifytrain",
-                                 "train", "writebackward", "approvebackward", "rejectbackward"].includes(action) ? "" : comment });
+                                 "train", "writebackward", "approvebackward", "rejectbackward", "maketrainable",
+                                 "exporttraining"].includes(action) ? "" : comment });
 }
 
 function renderReview(review) {

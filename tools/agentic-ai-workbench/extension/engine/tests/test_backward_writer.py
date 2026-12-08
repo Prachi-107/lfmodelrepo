@@ -424,13 +424,13 @@ def test_the_review_actions_and_buttons_for_stage2():
     assert "bw.write_backward(" in source and "bw.BackwardError" in source
     assert cr.report_backward("my_conv", {"checks": PASSED["checks"]}) is None
     ext = (EXTENSION / "extension.js").read_text(encoding="utf-8")
-    assert '"writebackward", "approvebackward", "rejectbackward"]' in ext
+    assert '"writebackward", "approvebackward", "rejectbackward",' in ext
     html = (EXTENSION / "webview" / "main.html").read_text(encoding="utf-8")
     for words in ("function backwardHtml(review, t)", "wireBackwardButtons();",
                   'codegenAction("writebackward", el.dataset.bwwrite)',
                   'codegenAction("approvebackward", el.dataset.bwapprove)',
                   "+ backwardHtml(review, t)",
-                  '"writebackward", "approvebackward", "rejectbackward"].includes(action)'):
+                  '"writebackward", "approvebackward", "rejectbackward",'):
         assert words in html, words
 
 

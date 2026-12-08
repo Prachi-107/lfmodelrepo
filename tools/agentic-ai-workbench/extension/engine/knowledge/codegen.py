@@ -1186,6 +1186,8 @@ def _finalise(
             )
             if prev_parts.get(hook, {}).get("status") == "accepted":
                 part["status"] = "accepted"
+            if prev_parts.get(hook, {}).get("history"):   # who accepted it, and when
+                part["history"] = prev_parts[hook]["history"]
         parts.append(part)
 
     conv_text = files.get("weight_converter.py", "")
@@ -1536,7 +1538,12 @@ def check_training(review_path: os.PathLike, bank: CodeBank,
         _current_files(out_dir, spec, review), raw, bank, verify.resolve_root(nntrainer_root)
     )
     training_readiness.note_backward(result, review.get("backward") or {})
-    result.update(files_hash=review.get("files_hash", ""), checked_at=_now())
+    # A whole-model copy is upstream's code: Make trainable (knowledge/
+    # make_trainable.py) asks Claude for the graph fixes; a generated model
+    # gets them from the TRAINING rules.
+    result.update(files_hash=review.get("files_hash", ""), checked_at=_now(),
+                  whole_model=bool(spec.whole_model),
+                  graph_fixes=training_readiness.graph_fixes(result))
     review["training_readiness"] = result
     Path(review_path).write_text(json.dumps(review, indent=2, default=str), encoding="utf-8")
     return review

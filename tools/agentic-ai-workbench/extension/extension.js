@@ -610,7 +610,7 @@ function runCodegenReview(context, action, partId, comment, runArgs) {
   return new Promise((resolve) => {
     const allowed = ["show", "approve", "reject", "regenerate", "recheck", "compile", "fixcompile",
       "verify", "fixverify", "run", "fetchweights", "trainready", "verifytrain", "train",
-      "writebackward", "approvebackward", "rejectbackward"];
+      "writebackward", "approvebackward", "rejectbackward", "maketrainable", "exporttraining"];
     if (!allowed.includes(action)) {
       resolve();
       return;
@@ -649,7 +649,7 @@ function runCodegenReview(context, action, partId, comment, runArgs) {
       if (r.perLayer === true) args.push("--per-layer");
       output.show(true);
     }
-    if (action === "verifytrain" || action === "writebackward") output.show(true);
+    if (action === "verifytrain" || action === "writebackward" || (action === "maketrainable" && !partId)) output.show(true);
     post({ type: "codegenBusy", action, partId });
     output.appendLine(`\n--- Review: ${action} ${partId || ""} ---`);
     reviewProc = spawn(pythonPath, args, { cwd: engineDir, env: engineEnv(context) });
@@ -701,6 +701,10 @@ async function openGeneratedPath(p) {
   const root = path.resolve(path.dirname(lastReviewPath));
   const target = path.resolve(p);
   if (!(target === root || target.startsWith(root + path.sep)) || !fs.existsSync(target)) return;
+  if (fs.statSync(target).isDirectory()) {   // a folder (the training export): show it in the OS
+    await vscode.commands.executeCommand("revealFileInOS", vscode.Uri.file(target));
+    return;
+  }
   const doc = await vscode.workspace.openTextDocument(target);
   await vscode.window.showTextDocument(doc, vscode.ViewColumn.Beside);
 }

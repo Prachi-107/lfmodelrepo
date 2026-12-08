@@ -12,7 +12,9 @@ A VS Code extension that turns a Hugging Face causal language model into nntrain
   every layer.
 * **Fine-tunes** it with LoRA in Docker, on a checkout that can train (the `npu-lora-htp-training`
   branch), once a training step matches the same step in PyTorch. A layer without a backward pass can
-  get one from the Claude CLI, checked against finite differences, for you to approve.
+  get one from the Claude CLI, checked against finite differences, for you to approve. A model copied
+  whole from upstream (LFM2) gets its training wiring from the Claude CLI too, as a checked edit you
+  apply. **Export training code** writes everything to build and train without the workbench.
 
 ## What you need
 
@@ -50,7 +52,7 @@ A VS Code extension that turns a Hugging Face causal language model into nntrain
 |---|---|
 | Agent Pipeline | Each step of the run and its result |
 | Model Graph / nntrainer Graph | The two graphs. Click a node to see it in both, with its weights |
-| C++ Code | The generated `.h` and `.cpp` |
+| C++ Code | The generated `.h` and `.cpp`, the backward passes written for the model, and the training program |
 | Review | The generated parts, compile and Verify results, Docker status, runs, training readiness, fine-tunes |
 | Chat | Ask Claude about the current run (it explains; it never edits files) |
 | Logs, Profiler, Artifacts | The log, speed and per-layer timing, and the files written |
@@ -60,6 +62,8 @@ A VS Code extension that turns a Hugging Face causal language model into nntrain
 All under `tools/agentic-ai-workbench/` in the checkout:
 
 * `generated/<model>/`: the generated C++, `weight_converter.py`, and `review.json`;
+* `generated/<model>/training_export/`: the training code to build and train without the workbench
+  (Review tab → Training readiness → **⤓ Export training code**);
 * `code_bank/`: the code bank;
 * `workbench_output/`: the graphs and the state of the last pipeline run.
 

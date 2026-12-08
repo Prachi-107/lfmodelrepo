@@ -194,9 +194,12 @@ modules are:
 | `training_readiness.py` | Every layer's backward pass, the graph code's LoRA / `FOR_TRAINING` wiring, `mha_core`'s training limits → `review["training_readiness"]` |
 | `verify_train.py` | 2 LoRA steps (and a resume) on Verify's tiny fixture in nntrainer → `review["verify_train"]` |
 | `verify_train_ref.py` | The same steps in PyTorch (float64, LoRA by hand, `adam.cpp`'s Adam) and three wrong references that must fail; runs in the torch venv |
-| `train_model.py` | The data (tokenized, packed), the training runner, the memory estimate, the run in Docker, the adapter and its `lora_adapter.json`, the per-layer timing → `review["train"]`, `review["trains"]` |
+| `train_data.py` | The data: read, tokenized with the model's tokenizer, packed into windows, written with `train.json` and `nntr_config.json`. It needs nothing from the workbench, so the training export ships it as `prepare_data.py` |
+| `train_model.py` | The training runner, the memory estimate, the run in Docker, the adapter and its `lora_adapter.json`, the per-layer timing → `review["train"]`, `review["trains"]` |
 | `run_model.py` | Run with an adapter: the sidecar checks, the runner that checks the layout before `load_weight_lora` → `review["run_adapter"]` |
 | `backward_writer.py` | Stage 2: the Claude CLI writes a `<type>_train` subclass for a layer without a backward pass, checked by a generated finite-difference gtest in Docker → `review["backward"][type]`, waiting for approval |
+| `make_trainable.py` | A whole-model copy: the Claude CLI edits its graph code for LoRA training (readiness's `graph_fixes`, the approved training variants), checked by readiness, the variants' include and registration and a compile in Docker → `review["make_trainable"]`, a proposal applied (or discarded, undone) by a person |
+| `export_training.py` | Export training code: the model's C++, its approved backward passes, the training program, a `meson.build`, the weight converter, `prepare_data.py`, `model/` and the last fine-tune's data → `generated/<model>/training_export/`, `review["training_export"]` |
 
 **What the bank records for training (capture rules 4 to 6).** Each `layer` entry's evidence has a
 `backward` field read from its captured `.cpp`: `calcDerivative` and `calcGradient`, each `implemented`,
@@ -224,6 +227,12 @@ training passed for the same files and the same training runner (`train_model.ga
 readiness's `stage2` list. Its bank `.h` / `.cpp` go to Claude, who writes a subclass in the generated
 model's `layers/` folder. The bank entry itself is not changed: the subclass belongs to the generated
 model and is approved there (`approvebackward`), like a part.
+
+**A whole-model copy (Make trainable).** A copied model (the bank's `model:<arch>` box) keeps
+upstream's code, which the TRAINING rules never touched. Readiness's `graph_fixes` (the wiring
+problems, and each layer whose approved `_train` variant the graph does not create yet) go to Claude
+with this checkout's base hooks as the pattern; the bank's copy is not changed, the edit belongs to the
+generated model (`review["make_trainable"]`, applied by a person).
 
 ## Found while writing the rules
 

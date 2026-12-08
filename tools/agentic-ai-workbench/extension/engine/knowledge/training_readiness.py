@@ -246,12 +246,27 @@ def _uses(code: str, name: str) -> bool:
     return re.search(rf"\b{name}\b", code) is not None
 
 
+def _in_code(body: str, pattern: str, code: Optional[str] = None) -> bool:
+    """True when `pattern` matches `body` in code, not in a comment: a match
+    whose first character mask_non_code blanked is inside a comment (a string
+    literal keeps its opening quote)."""
+    code = mask_non_code(body) if code is None else code
+    return any(code[m.start()] != " " for m in re.finditer(pattern, body))
+
+
+#: The layer types method_wiring_issues looks for, also when the type is
+#: chosen at run time (createLayer(embedding_type, ...)).
+WIRING_TYPES = FROZEN_WEIGHT_TYPES | IN_PLACE_NO_BACKWARD | {"fully_connected", "mha_core"}
+#: The name every CausalLM model gives its LM head.
+LM_HEAD_NAME = "output_of_causallm"
+
+
 def method_wiring_issues(label: str, body: str) -> List[str]:
     """What keeps one method's graph code from LoRA training (empty when it is
     wired as Transformer::createAttention / createMlp are)."""
-    types = set(layer_types_used(body))
+    types = set(created_types(body, WIRING_TYPES))
     code = mask_non_code(body)
-    frozen = '"trainable"' in body
+    frozen = _in_code(body, r'"trainable"', code)
     issues = []
     if "fully_connected" in types and not (_uses(code, "hasLoRA") or frozen):
         issues.append(
@@ -272,14 +287,30 @@ def method_wiring_issues(label: str, body: str) -> List[str]:
             " backward pass returns at once and the gradient stops (pass only {q, k, v} in"
             " training)"
         )
-    if types & IN_PLACE_NO_BACKWARD and re.search(
-            r'withKey\s*\(\s*"inplace"\s*,\s*"true"\s*\)', body):
+    if types & IN_PLACE_NO_BACKWARD and _in_code(
+            body, r'withKey\s*\(\s*"inplace"\s*,\s*"true"\s*\)', code):
         issues.append(
             f"training: {label} creates {', '.join(sorted(types & IN_PLACE_NO_BACKWARD))} with"
             " inplace=true also when FOR_TRAINING; an in-place one has no backward pass (pass"
             ' inplace=false in training: withKey("inplace", FOR_TRAINING ? "false" : "true"))'
         )
     return issues
+
+
+def head_issues(methods: Mapping[str, str], tied: bool) -> List[str]:
+    """A method that builds the LM head itself (a whole-model copy) without
+    full_sequence: with tied embeddings the loss is the next token at every
+    position, and such a head projects only the last one
+    (CausalLM::buildLmHeadOutput adds it when FOR_TRAINING && FULL_SEQ_LOSS)."""
+    if not tied:
+        return []
+    return [
+        f"training: {label} builds the LM head ({LM_HEAD_NAME}) itself without full_sequence,"
+        " so the full-sequence loss (tied embeddings) would see only the last position: call"
+        " buildLmHeadOutput() as CausalLM::constructModel does"
+        for label, body in methods.items()
+        if _in_code(body, f'"{LM_HEAD_NAME}"') and not _in_code(body, r'"full_sequence"')
+    ]
 
 
 def wiring_issues(definitions: Mapping[str, Mapping[str, CppDefinition]],
@@ -510,8 +541,9 @@ def check(files: Mapping[str, str], raw_config: Mapping, bank, root: Optional[Pa
         else:
             layers.append(_layer_row(layer_type, {}, "unknown"))
     use_training_twins(layers, code)
+    tied = bool((raw_config or {}).get("tie_word_embeddings", False))
     wiring = [issue for label, body in methods.items()
-              for issue in method_wiring_issues(label, body)]
+              for issue in method_wiring_issues(label, body)] + head_issues(methods, tied)
     targets = lora_targets(code)
     if not targets and not wiring:
         wiring.append("training: the graph code calls hasLoRA() for no layer, so LoRA has"
@@ -520,7 +552,6 @@ def check(files: Mapping[str, str], raw_config: Mapping, bank, root: Optional[Pa
     attention = attention_blockers(raw_config, code) if uses_mha else []
     blockers = ([f"{row['type']}: {row['note']}" for row in layers if not row["ok"]]
                 + wiring + [f"mha_core cannot train with {a}" for a in attention])
-    tied = bool((raw_config or {}).get("tie_word_embeddings", False))
     return {
         "status": BLOCKED if blockers else READY,
         "layers": layers,
@@ -557,3 +588,24 @@ def note_backward(readiness: dict, backward: Mapping[str, dict]) -> dict:
         else:
             row["backward"] = "failed"
     return readiness
+
+
+def graph_fixes(readiness: Mapping) -> List[str]:
+    """What an edit of the graph code alone fixes (knowledge/make_trainable.py):
+    the wiring problems, and each layer whose approved training variant the
+    graph does not create yet (note_backward marks it "approved")."""
+    return list(readiness.get("wiring") or []) + [
+        f"{row['type']}: the graph does not create its approved training variant"
+        f" {row['type']}{TRAIN_SUFFIX} when FOR_TRAINING"
+        for row in readiness.get("layers") or []
+        if not row.get("ok") and row.get("backward") == "approved"
+    ]
+
+
+def blockers_beyond_the_graph(readiness: Mapping) -> List[str]:
+    """What still blocks training after such an edit: a layer without an
+    approved backward pass (Write backward first), an unknown layer type, or
+    one of mha_core's training limits."""
+    return [f"{row['type']}: {row['note']}" for row in readiness.get("layers") or []
+            if not row.get("ok") and row.get("backward") != "approved"] + [
+        f"mha_core cannot train with {a}" for a in readiness.get("attention") or []]

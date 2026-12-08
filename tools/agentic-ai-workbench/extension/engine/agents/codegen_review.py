@@ -41,6 +41,15 @@ button in the Review tab:
                    # by finite differences in Docker; it then waits for approval
   approvebackward <type> [--actor A]
   rejectbackward <type> [--actor A] [--comment C]
+  maketrainable [apply|discard|undo] [--actor A] [--comment C]
+                   # a whole-model copy (LFM2, Gemma4): the Claude CLI edits its graph
+                   # code for LoRA training (what Training readiness lists), checked by
+                   # readiness and a compile in Docker; the proposal waits until a
+                   # person applies it (undo puts the files back)
+  exporttraining   # the training code (model C++, backward passes, training program,
+                   # meson.build, weight converter, data tool, configs) to
+                   # generated/<slug>/training_export, to build and train without the
+                   # workbench (once Training readiness says ready)
 
 Each prints JSON events (the updated review, logs, errors) like the pipeline.
 Approving moves a generated part to `approved` in the code bank and saves its
@@ -55,6 +64,8 @@ import sys
 
 from knowledge import backward_writer as bw
 from knowledge import codegen as cg
+from knowledge import export_training as et
+from knowledge import make_trainable as mt
 from knowledge import preflight
 from knowledge import run_model as rm
 from knowledge import train_model as tm
@@ -92,6 +103,8 @@ def main(argv=None) -> int:
             "writebackward",
             "approvebackward",
             "rejectbackward",
+            "maketrainable",
+            "exporttraining",
         ],
     )
     parser.add_argument("part", nargs="?", default="")
@@ -197,6 +210,10 @@ def main(argv=None) -> int:
             # Verify, Run, Fine-tune); a rejected one stops being one.
             cg.recheck(args.review, bank)
             review = cg.check_training(args.review, bank)
+        elif args.action == "maketrainable":
+            review = _make_trainable(args, bank, actor)
+        elif args.action == "exporttraining":
+            review = et.export(args.review, log=bus.log)
         elif args.action == "fixverify":
             review = cg.fix_verify_errors(
                 args.review,
@@ -220,9 +237,40 @@ def main(argv=None) -> int:
         publish_review(review)
         return 0
     except (cg.CodegenError, CodeBankError, tm.TrainError, rm.RunError, bw.BackwardError,
-            OSError, ValueError) as exc:
+            mt.MakeTrainableError, et.ExportError, OSError, ValueError) as exc:
         bus.error("codegen_review", str(exc))
         return 1
+
+
+def _make_trainable(args, bank, actor: str) -> dict:
+    """maketrainable: propose (no part), apply, discard or undo."""
+    step = args.part or "propose"
+    if step == "propose":
+        review = mt.propose(args.review, bank, make_llm(),
+                            max_attempts=int(os.environ.get("WORKBENCH_CODEGEN_ATTEMPTS") or 3),
+                            log=bus.log)
+        record = review.get("make_trainable") or {}
+        compiled = (record.get("compile") or {}).get("status", "not run")
+        bus.log(f"  Make trainable: {record.get('status')}; compile {compiled}; still blocking"
+                " after it: " + ("; ".join(record.get("beyond") or []) or "nothing"),
+                "info" if record.get("ok") else "warn")
+        return review
+    if step == "apply":
+        review = mt.apply(args.review, bank, actor)
+        bus.log(f"Make trainable: applied by {actor}. Compile, Verify and Verify training run"
+                " again on the edited files.")
+        report_training(review.get("training_readiness") or {})
+        return review
+    if step == "discard":
+        review = mt.discard(args.review, actor, args.comment)
+        bus.log(f"Make trainable: the proposal was discarded by {actor}.")
+        return review
+    if step == "undo":
+        review = mt.undo(args.review, bank, actor)
+        bus.log(f"Make trainable: undone by {actor}; the files from before the edit are back.")
+        report_training(review.get("training_readiness") or {})
+        return review
+    raise cg.CodegenError(f"maketrainable: unknown step {step!r} (apply, discard or undo)")
 
 
 def _run_action(args) -> int:
@@ -498,9 +546,17 @@ def report_training(readiness: dict) -> None:
     bus.log(f"Training readiness: {readiness.get('summary', status)}", level)
     for blocker in (readiness.get("blockers") or [])[:12]:
         bus.log(f"  {blocker}", level)
-    if readiness.get("stage2"):
-        bus.log("  No backward pass yet (the Claude CLI could write one): "
-                + ", ".join(readiness["stage2"]), level)
+    approved = {row["type"] for row in readiness.get("layers") or []
+                if row.get("backward") == "approved"}
+    missing = [t for t in readiness.get("stage2") or [] if t not in approved]
+    if missing:
+        bus.log("  No backward pass yet (the Claude CLI could write one): " + ", ".join(missing),
+                level)
+    unused = sorted(approved & set(readiness.get("stage2") or []))
+    if unused:
+        bus.log("  Approved backward passes the graph does not create yet: " + ", ".join(unused)
+                + (" (Make trainable can add them)" if readiness.get("whole_model") else ""),
+                level)
 
 
 def _user() -> str:

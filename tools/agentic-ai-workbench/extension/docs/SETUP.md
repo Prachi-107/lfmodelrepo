@@ -357,6 +357,70 @@ Everything is in the Review tab, in this order:
        when `FOR_TRAINING`), Verify passed (max |diff| 2.38e-4), Verify training matched PyTorch (loss
        diff 4e-7, 24 tensors within 1.5e-5) and a 30-step fine-tune of LFM2-350M took the loss from
        4.92 to 0.046 with no NaN, at 2.8 GB peak.
+7. **A whole-model copy without the training wiring** (Training readiness → **✎ Make trainable
+   (Claude)**, shown for LFM2, Gemma4 and other models copied whole from upstream). A generated model
+   gets the LoRA wiring from the TRAINING rules; a copy is upstream's code, so the Claude CLI edits it:
+   * Claude gets the problems readiness lists, the approved training variants (step 6) with their
+     headers, what the edit cannot fix (a layer still without a backward pass, `mha_core`'s limits),
+     this checkout's own `Transformer::createAttention` / `createMlp` / `createTransformerDecoderBlock`
+     and `CausalLM::buildLmHeadOutput` as the pattern, and the copy's files.
+   * The rule: inference does not change. Every change is inert when `LORA_RANK` is 0 and
+     `FOR_TRAINING` is false (`hasLoRA(...)`, `LORA_RANK > 0`, `FOR_TRAINING ? ... : ...`); every layer,
+     name and property stays.
+   * Each reply is checked before you see it: readiness on the proposed files finds nothing the edit
+     should have fixed and nothing new; each training variant it creates is included and registered;
+     the files compile in the Docker build. Failures go back to Claude (at most 3 attempts).
+   * The result is a proposal with its diff: the model's files do not change until you click
+     **✔ Apply** (or **✖ Discard**). Apply keeps the replaced files for **↶ Undo**, marks the copied
+     parts accepted by you, and resets compile and Verify. Then **Compile**, **Verify** (inference still
+     matches Hugging Face) and **Verify training** (the training path matches PyTorch) run again.
+   * Readiness also checks what this edit has to add to a copy: a weight created through a variable
+     type (`createLayer(embedding_type, ...)`) must be frozen, and an LM head the copy builds itself
+     (`output_of_causallm`) needs `full_sequence` when the embeddings are tied. A comment that mentions
+     `"trainable"` does not count.
+   * LFM2 on `npu-lora-htp-training`, from upstream's copy without the wiring (10 problems listed):
+     * the edit passed on attempt 2 (+120 −80 lines). Attempt 1 did not compile (the copy's stale
+       `#include <swiglu.h>`), and the compile error went back to Claude;
+     * readiness afterwards: ready, nothing left that the edit cannot fix;
+     * after Apply: Compile passed, Verify passed (max |diff| 2.38e-4, the same argmax) and Verify
+       training matched PyTorch (loss diff 4e-7, update within 1.5e-5, the 3 broken controls caught);
+     * Claude gives `conv_in_proj` / `conv_out_proj` the LoRA names `ffn_up` / `ffn_down` (the TRAINING
+       rule "another projection uses the closest of these names"), so `trainTargets` with `ffn_up` or
+       `ffn_down` also adapts the conv projections.
+8. **The training code, to read or to take away.**
+   * The **C++ Code** tab shows the model's files, then the backward passes written for it (`layers/`),
+     then the training program `train_<model>.cpp`, the C++ that Fine-tune builds. The workbench makes
+     that program for each fine-tune, so it has no **Open** button; export it to keep a copy.
+   * **⤓ Export training code** (Training readiness, once it says ready) writes
+     `generated/<model>/training_export/`, everything to build and train without the workbench:
+
+     | File | What it is |
+     |---|---|
+     | the model's `.h` / `.cpp`, `layers/` | the graph code with its training wiring, the approved backward passes |
+     | `train_<model>.cpp` | the training program |
+     | `meson.build` | builds `train_<model>` inside nntrainer: copy the folder to `Applications/CausalLM/train_<model>` and add `subdir('train_<model>')` at the end of `Applications/CausalLM/meson.build` |
+     | `weight_converter.py` | the Hugging Face weights → `model/nntr_<model>_fp32.bin` |
+     | `prepare_data.py`, `train_defaults.json` | tokenizes a data file into what the program reads; the model's loss and LoRA targets, the last fine-tune's settings |
+     | `model/` | `config.json` (as upstream's C++ reads it), `nntr_config.json`, the tokenizer |
+     | `data/` | the last fine-tune's data, when there was one |
+     | `README.md`, `export.json` | the steps; what was exported and which checks had passed on it |
+
+   * The program runs as `train_<model> <model folder> <data folder> <adapter folder>` and saves
+     `lora_adapter.bin` after every epoch.
+   * Adding the `subdir()` line makes meson configure again, and `libcausallm` rebuilds once (about
+     30 files). With little memory (Docker Desktop's default VM has 8 GB), limit the jobs:
+     `ninja -j4`. One compile job per core can stall the VM.
+   * Verify and Verify training are recorded in the export (README.md, export.json), not required.
+   * Exporting again replaces only the files the last export wrote. Weights and adapters you put in
+     the folder stay. A file you edited stops the export instead of being overwritten.
+   * `prepare_data.py` is the workbench's own data code (`knowledge/train_data.py`). It needs only
+     `transformers` (for the tokenizer).
+   * Checked on LFM2 (the Make trainable copy), following the README in a container with a copy of
+     the Docker build:
+     * `prepare_data.py` ran outside the workbench (3 windows of 32 tokens);
+     * the folder, with its one `subdir()` line, built `train_lfm2` (40 steps, 65 s at `-j6`);
+     * 3 steps on the real LFM2-350M weights: loss 7.17 → 4.99 → 6.24, no NaN, peak 2.8 GB, and a
+       12 MB `lora_adapter.bin`.
 
 Also: the command **AI Compiler Workbench: Fine-Tune Generated Model (LoRA, Docker, this PC)** starts a
 fine-tune with the settings' defaults.
@@ -413,6 +477,12 @@ The **AI Compiler Workbench** output panel shows every command and its output. C
 | Training readiness: "calcDerivative throws: no backward pass" (or "is empty") | That layer cannot train on this checkout yet. Click **✎ Write backward (Claude)** under it (section 8, step 6) |
 | Write backward: "did not pass after 3 attempt(s)" | Read the failed checks (the wrong values and their positions) and the files, then **↻ Write again** |
 | Write backward: "the files ... changed after the check" | The files were edited after the check: **↻ Write again** (or check them again) before approving |
+| Training readiness lists wiring problems in a model copied from upstream (LFM2, Gemma4) | Click **✎ Make trainable (Claude)** (section 8, step 7), read the diff, then **✔ Apply** |
+| Make trainable: "the model's files changed since the proposal" | The files were edited after Claude's proposal: **↻ Make again** |
+| Make trainable: "undo would lose those changes" | The files were edited after Apply: undo by hand from `.codegen/make_trainable/before/` |
+| Export training code: "these exported files changed since the last export" | You edited a file in `training_export/`: move it away (or delete it), then export again |
+| Export training code: "would overwrite files it did not write" | A file of yours has the name of one the export writes (often `data/` from `prepare_data.py`): move it away; keep your own data in another folder (`--out my_data`) |
+| Export training code: "Not exported: check its training readiness first" | The model's files changed since Training readiness ran: **↻ Check again**, then export |
 | Fine-tune: "check a training step against PyTorch first" | Click **Verify training**; after a change to the generated code or the runner it runs again |
 | Verify training: "inconclusive" | The steps were too small to tell a wrong reference from the right one; report it with `generated/<model>/verify_train/spec.json` |
 | Fine-tune: "needs about X GB of memory (estimate)" | Lower **Seq len** or **Batch**, or give Docker more memory |

@@ -1,9 +1,16 @@
 # Plan: Docker from the terminal, then LoRA fine-tuning
 
-**Status (2026-12-07):** part B is built and checked in 0.4.19, on the `npu-lora-htp-training`
-checkout: stage 1 (LoRA fine-tuning, checkpoint 3 passed) and stage 2 (LFM2's `causal_conv1d` and
-`custom_multiply` backward passes written, checked and approved; LFM2's graph edited for training;
-Verify, Verify training and a real LFM2-350M fine-tune passed). Part A is parked.
+**Status (2026-12-08):** part B is built and checked in 0.4.21, on the `npu-lora-htp-training`
+checkout:
+- stage 1: LoRA fine-tuning, checkpoint 3 passed;
+- stage 2: LFM2's `causal_conv1d` and `custom_multiply` backward passes written, checked and approved;
+  LFM2's graph edited for training; Verify, Verify training and a real LFM2-350M fine-tune passed;
+- the "make trainable" action, where the Claude CLI makes that graph edit on a whole-model copy:
+  checked on LFM2;
+- the training code in the C++ Code tab, and **Export training code** to build and train without
+  the workbench.
+
+Part A is parked.
 **Written:** 2026-11-22, after 0.4.11 (per-layer timing in the Profiler). Part B rewritten 2026-12-06.
 
 **Scope:**
@@ -369,8 +376,8 @@ the one that shows learning.
   `layers/<type>_train_layer.{h,cpp}`, unchanged since their check, to the model's sources and include
   folders. Readiness treats a layer the graph creates only for inference
   (`FOR_TRAINING ? "x_train" : "x"`) as ok and names its training variant.
-- **LFM2's graph edited for training (2026-12-07, by hand in the whole-model copy; the workbench has no
-  "make trainable" action yet):** LoRA props or `trainable=false` on every `fully_connected` (`wq`, `wk`,
+- **LFM2's graph edited for training (2026-12-07, by hand in the whole-model copy, before the "make
+  trainable" action below):** LoRA props or `trainable=false` on every `fully_connected` (`wq`, `wk`,
   `wv`, `wo`, `conv_in_proj`, `conv_out_proj`, `ffn_*`), norms frozen unless `TRAIN_NORMS`, the embedding
   and the conv kernel frozen, `mha_core` with `{q, k, v}` when `FOR_TRAINING`, `causal_conv1d_train` and
   `custom_multiply_train` (not in place) when `FOR_TRAINING`, both registered, and the shared
@@ -383,8 +390,48 @@ the one that shows learning.
   | Verify training vs PyTorch | passed: losses 4.507165 / 3.013151 (diff 4e-7), 24 tensors within 1.5e-5, 3 controls caught, adapter round-trips |
   | Fine-tune, LFM2-350M, Docker | 30 steps (10 epochs, lr 3e-4, built-in sample, seq 64): loss 4.92 → 0.046 (first / last 6 steps), no NaN, 4.3 s per step, peak 2.8 GB (estimate 3.2 GB), adapter 12 MB (184 tensors) |
 
-- **Next:** a "make trainable" action that asks Claude for the graph edit above on any whole-model copy,
-  checked by T1's training warnings.
+- **Make trainable (0.4.20, 2026-12-08):** a Review action for whole-model copies (LFM2, Gemma4) that
+  asks the Claude CLI for the graph edit above (`engine/knowledge/make_trainable.py`).
+  - **Claude gets:** readiness's graph problems, the approved training variants with their headers,
+    what the edit cannot fix, this checkout's `Transformer::createAttention` / `createMlp` /
+    `createTransformerDecoderBlock` and `CausalLM::buildLmHeadOutput`, and the copy's files.
+  - **Each reply is checked before a person sees it:** readiness on the proposed files (nothing left
+    to fix, nothing new), each variant included and registered, and a compile in the Docker build. A
+    failure goes back to Claude, at most 3 attempts.
+  - **A person decides:** the result is a proposal with a diff in `review["make_trainable"]`. Only
+    **Apply** writes the files; it keeps the old ones for **Undo**, marks the copied parts accepted
+    and resets compile and Verify. **Discard** drops a proposal.
+  - **Readiness gained two checks:** a weight created through a variable type
+    (`createLayer(embedding_type, ...)`) must be frozen, and a copy's own LM head
+    (`output_of_causallm`) needs `full_sequence` when tied. A comment mentioning `"trainable"` no
+    longer counts.
+  - **Result on LFM2:** starting from upstream's copy without the wiring (10 problems), the edit passed
+    on attempt 2 (attempt 1 hit the copy's stale `#include <swiglu.h>`), +120 −80 lines. After Apply:
+    compile passed, Verify passed (max |diff| 2.38e-4) and Verify training matched PyTorch (loss diff
+    4e-7, update within 1.5e-5, controls caught), the same as the hand edit.
+  - **Where Claude differed from the hand edit:** the conv `in_proj` / `out_proj` take the LoRA names
+    `ffn_up` / `ffn_down`, per the TRAINING rule's closest-name advice.
+- **The training code, shown and exported (0.4.21, 2026-12-08):**
+  - **C++ Code tab:** it shows the training program `train_<model>.cpp` after the model's files and
+    its `layers/`. `publish` no longer takes a `layers/` header for the model's own.
+  - **Export training code** (`engine/knowledge/export_training.py`, gated on Training readiness)
+    writes `generated/<model>/training_export/`:
+    - the C++ and a `meson.build` (an executable against `causallm_dep`, like upstream's
+      `nntr_lora_train`);
+    - `weight_converter.py`;
+    - `prepare_data.py`: the data code moved to `engine/knowledge/train_data.py`, which needs
+      nothing from the workbench, so the export ships the same file Fine-tune uses;
+    - `model/`, and the last fine-tune's `data/`;
+    - `README.md` and `export.json`, recording Verify and Verify training.
+  - **A new export** replaces only its own files, and stops on an edited file.
+  - **Checked on LFM2** (the Make trainable copy), following the README in a throwaway container
+    with a copy of the Docker build:
+    - the export built `train_lfm2` (40 steps, 65 s at `-j6`);
+    - it trained 3 steps on the real weights (loss 7.17 / 4.99 / 6.24, no NaN, peak 2.8 GB, a
+      12 MB adapter).
+  - **Lesson:** adding `subdir()` makes meson configure again and rebuild `libcausallm`. At one
+    job per core (24), the compile jobs used up Docker Desktop's 8 GB VM and the engine hung for
+    hours. The README and SETUP now say to limit the jobs (`ninja -j4`).
 
 ---
 
@@ -451,7 +498,8 @@ Every stage is checked with:
 
 Part B: step 0 → T1 → T2 → **Checkpoint 1** → T3 → T4 → **Checkpoint 2** → T5 → T6 →
 **Checkpoint 3** (0.4.18, passed) → stage 2 (0.4.18) → LFM2 trains end to end (0.4.19, passed) →
-a "make trainable" action. Part A (A1–A6 → **Checkpoint A**) is parked.
+the "make trainable" action (0.4.20, passed on LFM2) → the training code in the C++ Code tab and
+its export (0.4.21). Part A (A1–A6 → **Checkpoint A**) is parked.
 
 ---
 

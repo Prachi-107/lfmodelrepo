@@ -34,6 +34,7 @@ import re
 from agents.cpp.claude_cli_backend import ClaudeCLI, ClaudeCLIError
 from knowledge import checklist as ck
 from knowledge import codegen as cg
+from knowledge import export_training as et
 from knowledge.capture_causallm import (
     CAPTURE_RULES,
     CAPTURE_RULES_META,
@@ -344,8 +345,12 @@ def run(state: dict) -> dict:
 
 def publish(review: dict, state: dict = None) -> None:
     """Send the review and the generated files to the webview; point the
-    pipeline's C++ outputs at them."""
-    bus.codegen(review)
+    pipeline's C++ outputs at them. The C++ Code tab also gets the approved
+    backward passes (layers/, in review["files"]) and, once Training
+    readiness ran, the training program (review "training_program" names it)."""
+    program = et.training_program(review)
+    bus.codegen(dict(review, training_program=program[0] if program else "",
+                     training_export_current=et.export_current(review)))
     files = review.get("files", {})
     shown = [n for n in files if n.endswith((".h", ".cpp")) and not n.startswith("register_")]
     for name in sorted(shown, key=lambda n: (not n.endswith(".h"), n)):
@@ -356,10 +361,14 @@ def publish(review: dict, state: dict = None) -> None:
             continue
         bus.file_content("nntrainer", name, content)
         bus.code(name, content)
+    if program:
+        bus.code(*program)
     if state is None:
         return
-    header = next((n for n in shown if n.endswith(".h")), None)
-    source = next((n for n in shown if n.endswith(".cpp")), None)
+    # The model's own header and source: not a backward pass under layers/.
+    own = [n for n in shown if "/" not in n]
+    header = next((n for n in own if n.endswith(".h")), None)
+    source = next((n for n in own if n.endswith(".cpp")), None)
     if header and source:
         with open(files[header], encoding="utf-8") as handle:
             state["causallm_header"] = handle.read()
