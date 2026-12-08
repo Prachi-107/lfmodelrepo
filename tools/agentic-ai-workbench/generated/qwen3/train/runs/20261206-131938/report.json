@@ -1,0 +1,312 @@
+{
+  "id": "20261206-131938",
+  "at": "2026-12-06T13:19:39+00:00",
+  "target": "pc",
+  "device": "this PC (Intel64 Family 6 Model 183 Stepping 1, GenuineIntel, 24 logical CPUs) in Docker",
+  "image": "nntr-workbench-run:qwen3-train-eb7a5b6c65ac",
+  "cpus": null,
+  "memory": null,
+  "ok": true,
+  "error": "",
+  "exit_code": 0,
+  "config": {
+    "epochs": 10,
+    "lr": 0.0003,
+    "rank": 8,
+    "alpha": 16,
+    "seq_len": 64,
+    "batch_size": 1,
+    "seed": 42,
+    "clip_grad": 0.0,
+    "adam_eps": 0.0,
+    "lr_decay_steps": 0,
+    "targets": [
+      "ffn_down",
+      "ffn_gate",
+      "ffn_up",
+      "wk",
+      "wo",
+      "wq",
+      "wv"
+    ],
+    "loss": "full_sequence",
+    "max_steps": 0,
+    "valid_fraction": 0.1,
+    "resume": ""
+  },
+  "data": {
+    "source": "built-in sample text",
+    "records": 5,
+    "tokens": 155,
+    "seq_len": 64,
+    "full_seq_loss": true,
+    "vocab_size": 151936,
+    "eos_id": 151645,
+    "windows": 3,
+    "train": {
+      "file": "train.tokens",
+      "count": 3,
+      "trained_tokens": 154
+    },
+    "valid": null
+  },
+  "weights": "C:\\Users\\Prachi Thakur\\Downloads\\nntrainer\\tools\\agentic-ai-workbench\\generated\\qwen3\\run\\model\\nntr_qwen3_fp32.bin",
+  "memory_estimate_bytes": 6413059072,
+  "memory_limit_bytes": 8169410560,
+  "epochs": [
+    {
+      "epoch": 1,
+      "train_loss": 4.98683882,
+      "steps": 3,
+      "epoch_ms": 11276.8735,
+      "total_ms": 11276.875,
+      "rss_kb": 2836016
+    },
+    {
+      "epoch": 2,
+      "train_loss": 3.11216259,
+      "steps": 3,
+      "epoch_ms": 10237.6314,
+      "total_ms": 21546.5213,
+      "rss_kb": 2836016
+    },
+    {
+      "epoch": 3,
+      "train_loss": 1.94733822,
+      "steps": 3,
+      "epoch_ms": 10095.2098,
+      "total_ms": 31662.2635,
+      "rss_kb": 2836016
+    },
+    {
+      "epoch": 4,
+      "train_loss": 1.24209857,
+      "steps": 3,
+      "epoch_ms": 11119.6915,
+      "total_ms": 42790.0829,
+      "rss_kb": 2836016
+    },
+    {
+      "epoch": 5,
+      "train_loss": 0.66180104,
+      "steps": 3,
+      "epoch_ms": 10174.5987,
+      "total_ms": 52979.72,
+      "rss_kb": 2836016
+    },
+    {
+      "epoch": 6,
+      "train_loss": 0.380948573,
+      "steps": 3,
+      "epoch_ms": 9680.40563,
+      "total_ms": 62668.044,
+      "rss_kb": 2836016
+    },
+    {
+      "epoch": 7,
+      "train_loss": 0.192755699,
+      "steps": 3,
+      "epoch_ms": 9480.59827,
+      "total_ms": 72154.7088,
+      "rss_kb": 2836016
+    },
+    {
+      "epoch": 8,
+      "train_loss": 0.140018627,
+      "steps": 3,
+      "epoch_ms": 9957.61529,
+      "total_ms": 82119.4174,
+      "rss_kb": 2836016
+    },
+    {
+      "epoch": 9,
+      "train_loss": 0.104664437,
+      "steps": 3,
+      "epoch_ms": 9796.74757,
+      "total_ms": 91923.2061,
+      "rss_kb": 2836016
+    },
+    {
+      "epoch": 10,
+      "train_loss": 0.119560681,
+      "steps": 3,
+      "epoch_ms": 9680.92729,
+      "total_ms": 101610.117,
+      "rss_kb": 2836016
+    }
+  ],
+  "steps": [
+    [
+      1,
+      1,
+      4.69344
+    ],
+    [
+      1,
+      2,
+      4.65771
+    ],
+    [
+      1,
+      3,
+      5.60936
+    ],
+    [
+      2,
+      1,
+      2.59104
+    ],
+    [
+      2,
+      2,
+      3.76959
+    ],
+    [
+      2,
+      3,
+      2.97586
+    ],
+    [
+      3,
+      1,
+      1.57323
+    ],
+    [
+      3,
+      2,
+      2.17847
+    ],
+    [
+      3,
+      3,
+      2.09032
+    ],
+    [
+      4,
+      1,
+      1.35143
+    ],
+    [
+      4,
+      2,
+      1.46358
+    ],
+    [
+      4,
+      3,
+      0.911288
+    ],
+    [
+      5,
+      1,
+      0.672802
+    ],
+    [
+      5,
+      2,
+      0.598062
+    ],
+    [
+      5,
+      3,
+      0.71454
+    ],
+    [
+      6,
+      1,
+      0.357077
+    ],
+    [
+      6,
+      2,
+      0.416037
+    ],
+    [
+      6,
+      3,
+      0.369732
+    ],
+    [
+      7,
+      1,
+      0.300458
+    ],
+    [
+      7,
+      2,
+      0.250177
+    ],
+    [
+      7,
+      3,
+      0.0276329
+    ],
+    [
+      8,
+      1,
+      0.0196224
+    ],
+    [
+      8,
+      2,
+      0.151991
+    ],
+    [
+      8,
+      3,
+      0.248443
+    ],
+    [
+      9,
+      1,
+      0.231418
+    ],
+    [
+      9,
+      2,
+      0.0163899
+    ],
+    [
+      9,
+      3,
+      0.0661852
+    ],
+    [
+      10,
+      1,
+      0.0195409
+    ],
+    [
+      10,
+      2,
+      0.1941
+    ],
+    [
+      10,
+      3,
+      0.145042
+    ]
+  ],
+  "summary": {
+    "steps": 30,
+    "first_loss": 4.69344,
+    "last_loss": 0.145042,
+    "min_loss": 0.0163899,
+    "nan_step": null,
+    "train_ms": 101629.401,
+    "ms_per_step": 3387.6,
+    "tokens_per_s": 18.9,
+    "peak_rss_kb": 4824264,
+    "load_ms": 19914.6169
+  },
+  "adapter": {
+    "path": "C:\\Users\\Prachi Thakur\\Downloads\\nntrainer\\tools\\agentic-ai-workbench\\generated\\qwen3\\train\\runs\\20261206-131938\\lora_adapter.bin",
+    "json": "C:\\Users\\Prachi Thakur\\Downloads\\nntrainer\\tools\\agentic-ai-workbench\\generated\\qwen3\\train\\runs\\20261206-131938\\lora_adapter.json",
+    "bytes": 20185088,
+    "sha256": "ea2796cd582e75a55297edfd91ef138b3b44724d38a99f28bb7501bb373f3cd7",
+    "complete": true
+  },
+  "layout_tensors": 392,
+  "files_hash": "2a2ab2e92e5b4626",
+  "log": "C:\\Users\\Prachi Thakur\\Downloads\\nntrainer\\tools\\agentic-ai-workbench\\generated\\qwen3\\train\\runs\\20261206-131938\\output.log"
+}

@@ -1,0 +1,517 @@
+# Task
+The layer type "causal_conv1d" (class causallm::CausalConv1DLayer, header causal_conv1d_layer.h) has no backward pass:
+calcDerivative / calcGradient throw or do nothing, so LoRA training cannot pass a gradient
+through it. Write a training subclass of it:
+
+- causal_conv1d_train_layer.h: declares `class CausalConv1DTrainLayer : public causallm::CausalConv1DLayer`
+  in namespace causallm, with
+  `inline static const std::string type = "causal_conv1d_train";`, getType() returning it, and
+  supportBackwarding() returning true. Include the base header as
+  `#include <causal_conv1d_layer.h>`.
+- causal_conv1d_train_layer.cpp: its definitions.
+- Optionally causal_conv1d_train_check.json: {"inputs": [[B, C, H, W], ...], "outputs": n,
+  "properties": ["key=value", ...]} for the gradient check, when the default
+  {"inputs": [[1, 1, 5, 6]], "outputs": 1, "properties": []} does not fit this layer (at most 512 input values
+  in all; properties go to setProperty()).
+
+# Rules
+1. Do not change the base layer; derive from it. Members it keeps private are not yours:
+   get weights and tensors by the index they were requested in (finalize() requests them in
+   order, the first requestWeight is weight 0), or override finalize(), call the base's
+   finalize() first and request what you add after it (your indices follow the base's).
+2. Training calls forwarding(context, true) on the whole sequence (the input's height),
+   never incremental_forwarding. It must compute exactly what incremental_forwarding(context,
+   0, T, false) computes for every position. Leave the inference paths as they are.
+3. nntrainer calls calcGradient first, then calcDerivative. It writes each outgoing derivative
+   (context.getOutgoingDerivative(i)) into input i's own buffer, which may also hold other
+   data by then: calcDerivative must not read context.getInput(i). Whatever the backward pass
+   needs from the forward pass, cache it in forwarding(training) in a tensor requested in
+   finalize() with nntrainer::TensorLifespan::ITERATION_LIFESPAN (as rms_norm's x_cache
+   below). Assign every element of each outgoing derivative (never +=).
+4. calcGradient is called whenever the layer node is trainable, even when every weight was
+   requested with trainable=false (most CausalLM weights are frozen under LoRA). For such
+   weights it must do nothing and must not throw (say so in a comment). For a weight that
+   trains (context.weightHasGradient(i)), write its gradient into context.getWeightGrad(i):
+   assign when context.isGradientFirstAccess(i), add otherwise.
+5. Handle every batch row. Include only headers the base layer already uses and the standard
+   library. No printing, no new dependencies.
+
+# How it is checked
+A generated gtest builds CausalConv1DTrainLayer from what its finalize() requests (inputs filled with
+values in [-0.5, 0.5), weights likewise) and checks:
+- forwarding(training) equals incremental_forwarding(0, T, false) on the same input;
+- calcDerivative against central finite differences of loss = sum(y * dy)
+  (eps 0.001, |analytic - numeric| <= 0.002 + 0.02 * |numeric|);
+- calcGradient the same way, for the weights that train;
+- calcDerivative again with dx sharing x's buffer, which holds other values after the
+  forward pass and calcGradient.
+
+
+# The base layer: causal_conv1d_layer.h
+```cpp
+// SPDX-License-Identifier: Apache-2.0
+/**
+ * Copyright (C) 2026 Hyeong-Gwon Hong
+ *
+ * @file   causal_conv1d_layer.h
+ * @date   01 April 2026
+ * @brief  Causal depthwise Conv1D layer with conv-state cache for CausalLM
+ * @see    https://github.com/nntrainer/nntrainer
+ * @author Hyeong-Gwon Hong
+ * @bug    No known bugs except for NYI items
+ *
+ * Input/output tensor layout: [B, 1, T, W]
+ *   B = batch, T = sequence length (height), W = features/channels (width)
+ *
+ * Weight layout: [1, 1, KERNEL_SIZE, W] FP32
+ *   position 0 (w0): applied to the current token x_t
+ *   position 1 (w1): applied to x_{t-1}
+ *   position 2 (w2): applied to x_{t-2}
+ *
+ * Conv-state cache: [B, 1, KERNEL_SIZE-1, W] FP32 (MAX_LIFESPAN)
+ *   state[b, 0, 0, :] = x_{t-2}  (oldest cached token)
+ *   state[b, 0, 1, :] = x_{t-1}  (newest cached token)
+ *
+ * During single-token decode (to - from == 1):
+ *   output[b, 0, t, f] = w0[f]*x[t,f] + w1[f]*state[1,f] + w2[f]*state[0,f]
+ *   then: state[0] <- state[1], state[1] <- x[t]  (O(W) update)
+ *
+ * During prefill (to > from + 1):
+ *   Computes all positions 0..to-1 and saves last KERNEL_SIZE-1 to state.
+ */
+
+#ifndef __CAUSAL_LM_CAUSAL_CONV1D_LAYER_H__
+#define __CAUSAL_LM_CAUSAL_CONV1D_LAYER_H__
+
+#include <array>
+#include <limits>
+#include <string>
+#include <vector>
+
+#include <layer_devel.h>
+#include <layer_impl.h>
+#include <tensor_dim.h>
+
+namespace causallm {
+
+/**
+ * @brief Causal depthwise Conv1D layer with conv-state cache for CausalLM
+ */
+class CausalConv1DLayer : public nntrainer::LayerImpl {
+public:
+  CausalConv1DLayer();
+  ~CausalConv1DLayer() override = default;
+
+  void finalize(nntrainer::InitLayerContext &context) override;
+
+  /** Full forwarding is unused; use incremental_forwarding. */
+  void forwarding(nntrainer::RunLayerContext &context, bool training) override;
+
+  /**
+   * @brief Incremental forward.
+   *  - Prefill  (to - from > 1): compute positions [0, to) and save state.
+   *  - Decode   (to - from == 1): O(1) single-token using cached state.
+   */
+  void incremental_forwarding(nntrainer::RunLayerContext &context,
+                              unsigned int from, unsigned int to,
+                              bool training) override;
+
+  void calcDerivative(nntrainer::RunLayerContext &context) override;
+  void calcGradient(nntrainer::RunLayerContext &context) override;
+
+  void updateTensorsByInputDimensions(
+    nntrainer::RunLayerContext &context,
+    std::vector<nntrainer::TensorDim> input_dimensions) override;
+
+  const std::string getType() const override { return type; }
+
+  void exportTo(nntrainer::Exporter &exporter,
+                const ml::train::ExportMethods &method) const override;
+
+  void setProperty(const std::vector<std::string> &values) override;
+
+  bool supportBackwarding() const override { return false; }
+
+  inline static const std::string type = "causal_conv1d";
+
+private:
+  /** Kernel size is fixed at 3 (matches LFM2 conv_L_cache=3). */
+  static constexpr unsigned int KERNEL_SIZE = 3;
+  static constexpr size_t SINGLE_INOUT_IDX = 0;
+
+  enum WeightIdx { weight = 0, NUM_WEIGHTS };
+  enum TensorIdx { conv_state = 0, NUM_TENSORS };
+
+  std::array<unsigned int, NUM_WEIGHTS> weight_idx;
+  std::array<unsigned int, NUM_TENSORS> tensor_idx;
+
+  void validateInputShape(const nntrainer::TensorDim &input_dim) const;
+};
+
+} // namespace causallm
+
+#endif // __CAUSAL_LM_CAUSAL_CONV1D_LAYER_H__
+
+```
+
+# The base layer: causal_conv1d_layer.cpp
+```cpp
+// SPDX-License-Identifier: Apache-2.0
+/**
+ * Copyright (C) 2026 Hyeong-Gwon Hong
+ *
+ * @file   causal_conv1d_layer.cpp
+ * @date   01 April 2026
+ * @brief  Causal depthwise Conv1D layer with conv-state cache for CausalLM
+ * @see    https://github.com/nntrainer/nntrainer
+ * @author Hyeong-Gwon Hong
+ * @bug    No known bugs except for NYI items
+ */
+
+#include "causal_conv1d_layer.h"
+
+#include <algorithm>
+#include <cstring>
+#include <stdexcept>
+#include <string>
+#include <vector>
+
+#include <cpu_backend.h>
+#include <nntrainer_error.h>
+#include <nntrainer_log.h>
+
+namespace causallm {
+
+// ===========================================================================
+
+CausalConv1DLayer::CausalConv1DLayer() : LayerImpl() {
+  weight_idx.fill(std::numeric_limits<unsigned int>::max());
+  tensor_idx.fill(std::numeric_limits<unsigned int>::max());
+}
+
+void CausalConv1DLayer::validateInputShape(
+  const nntrainer::TensorDim &input_dim) const {
+  NNTR_THROW_IF(input_dim.channel() != 1, std::invalid_argument)
+    << "[CausalConv1DLayer] input channel must be 1 (B×1×T×W layout), got "
+    << input_dim.channel();
+  NNTR_THROW_IF(input_dim.height() < 1 || input_dim.width() < 1,
+                std::invalid_argument)
+    << "[CausalConv1DLayer] invalid input shape: H and W must be positive.";
+}
+
+void CausalConv1DLayer::finalize(nntrainer::InitLayerContext &context) {
+  NNTR_THROW_IF(context.getNumInputs() != 1, std::invalid_argument)
+    << "[CausalConv1DLayer] requires exactly 1 input, got "
+    << context.getNumInputs();
+
+  const nntrainer::TensorDim &in_dim = context.getInputDimensions()[0];
+  validateInputShape(in_dim);
+
+  const unsigned int B = in_dim.batch();
+  const unsigned int W = in_dim.width(); // number of features/channels
+
+  // Weight: [1, 1, KERNEL_SIZE, W] FP32
+  //   Row k  (offset k*W) = kernel weights for position k:
+  //     k=0 → w0: applied to current token x_t
+  //     k=1 → w1: applied to x_{t-1}
+  //     k=2 → w2: applied to x_{t-2}
+  nntrainer::TensorDim weight_dim(
+    {1, 1, KERNEL_SIZE, W},
+    {context.getFormat(), ml::train::TensorDim::DataType::FP32});
+  weight_idx[weight] =
+    context.requestWeight(weight_dim, nntrainer::Initializer::NONE,
+                          nntrainer::WeightRegularizer::NONE, 0.0f, 0.0f,
+                          "causal_conv1d_weight", false);
+
+  // Conv-state cache: [B, 1, KERNEL_SIZE-1, W] FP32
+  //   state[b, 0, 0, f] = x_{t-2}
+  //   state[b, 0, 1, f] = x_{t-1}
+  nntrainer::TensorDim state_dim(
+    {B, 1, KERNEL_SIZE - 1, W},
+    {context.getFormat(), ml::train::TensorDim::DataType::FP32});
+  tensor_idx[conv_state] = context.requestTensor(
+    state_dim, "conv_state", nntrainer::Initializer::ZEROS, false,
+    nntrainer::TensorLifespan::MAX_LIFESPAN);
+
+  // Output has same shape as input
+  context.setOutputDimensions({in_dim});
+}
+
+void CausalConv1DLayer::forwarding(nntrainer::RunLayerContext &context,
+                                   bool training) {
+  throw std::runtime_error(
+    "[CausalConv1DLayer] forwarding() is not used – call "
+    "incremental_forwarding() instead.");
+}
+
+void CausalConv1DLayer::incremental_forwarding(
+  nntrainer::RunLayerContext &context, unsigned int from, unsigned int to,
+  bool training) {
+
+  NNTR_THROW_IF(training, std::invalid_argument)
+    << "[CausalConv1DLayer] training/backward is not supported.";
+  NNTR_THROW_IF(to == 0 || to <= from, std::invalid_argument)
+    << "[CausalConv1DLayer] invalid range: from=" << from << ", to=" << to;
+
+  nntrainer::Tensor &input = context.getInput(SINGLE_INOUT_IDX);
+  nntrainer::Tensor &output = context.getOutput(SINGLE_INOUT_IDX);
+  nntrainer::Tensor &w_tensor = context.getWeight(weight_idx[weight]);
+  nntrainer::Tensor &state = context.getTensor(tensor_idx[conv_state]);
+
+  const unsigned int B = input.batch();
+  const unsigned int H = input.height(); // full sequence length (INIT_SEQ_LEN)
+  const unsigned int W = input.width();  // feature dimension
+
+  const float *w_ptr = w_tensor.getData<float>();
+  float *state_data = state.getData<float>(); // [B, 1, KERNEL_SIZE-1, W]
+
+  if (to - from == 1) {
+    // ----------------------------------------------------------------
+    // Decode path (hot): single-token inference.
+    // NNTrainer places the current token at offset 0 within each batch
+    // slice (not at offset `from`).
+    // ----------------------------------------------------------------
+    for (unsigned int b = 0; b < B; ++b) {
+      const float *x_cur = input.getData<float>() + b * H * W;
+      float *y_cur = output.getData<float>() + b * H * W;
+      float *s = state_data + b * (KERNEL_SIZE - 1) * W;
+
+      // y = w0*x + w1*s1 + w2*s0; state updated in-place by kernel
+      nntrainer::causal_depthwise_conv1d_k3_decode(x_cur, w_ptr, s, y_cur, W);
+    }
+
+  } else {
+    // ----------------------------------------------------------------
+    // Prefill path: process all positions [0, to).
+    // ----------------------------------------------------------------
+    for (unsigned int b = 0; b < B; ++b) {
+      const float *x = input.getData<float>() + b * H * W;
+      float *y = output.getData<float>() + b * H * W;
+
+      nntrainer::causal_depthwise_conv1d_k3(x, w_ptr, nullptr, y, 1, to, W);
+
+      // Save last KERNEL_SIZE-1 tokens to state for decode steps
+      float *s = state_data + b * (KERNEL_SIZE - 1) * W;
+
+      if (to >= 2)
+        std::memcpy(s, x + (to - 2) * W, W * sizeof(float)); // x_{to-2}
+      else
+        std::memset(s, 0, W * sizeof(float));
+
+      std::memcpy(s + W, x + (to - 1) * W, W * sizeof(float)); // x_{to-1}
+    }
+  }
+}
+
+void CausalConv1DLayer::calcDerivative(nntrainer::RunLayerContext &context) {
+  throw std::runtime_error(
+    "[CausalConv1DLayer] calcDerivative() not implemented (inference only).");
+}
+
+void CausalConv1DLayer::calcGradient(nntrainer::RunLayerContext &context) {
+  throw std::runtime_error(
+    "[CausalConv1DLayer] calcGradient() not implemented (inference only).");
+}
+
+void CausalConv1DLayer::updateTensorsByInputDimensions(
+  nntrainer::RunLayerContext &context,
+  std::vector<nntrainer::TensorDim> input_dimensions) {
+  // No dynamic updates needed
+}
+
+void CausalConv1DLayer::exportTo(nntrainer::Exporter &exporter,
+                                 const ml::train::ExportMethods &method) const {
+  LayerImpl::exportTo(exporter, method);
+}
+
+void CausalConv1DLayer::setProperty(const std::vector<std::string> &values) {
+  LayerImpl::setProperty(values);
+}
+
+} // namespace causallm
+
+#ifdef PLUGGABLE
+extern "C" {
+
+nntrainer::Layer *create_causal_conv1d_layer() {
+  return new causallm::CausalConv1DLayer();
+}
+
+void destroy_causal_conv1d_layer(nntrainer::Layer *layer) { delete layer; }
+
+nntrainer::LayerPluggable ml_train_layer_pluggable{
+  create_causal_conv1d_layer, destroy_causal_conv1d_layer,
+  causallm::CausalConv1DLayer::type};
+}
+#endif
+
+```
+
+# Examples of backward passes in this nntrainer branch
+```cpp
+// Applications/CausalLM/layers/rms_norm.cpp (this branch)
+void RMSNormLayer::finalize(nntrainer::InitLayerContext &context) {
+  std::vector<nntrainer::TensorDim> dim = context.getInputDimensions();
+  context.setOutputDimensions(dim);
+
+  if (!std::get<nntrainer::props::SkipPrefill>(rms_props).empty())
+    skip_prefill = std::get<nntrainer::props::SkipPrefill>(rms_props).get();
+
+  // gamma is an unquantized weight read straight out of the model .bin, and
+  // the .bin carries no per-tensor dtype: NeuralNetwork::load() derives every
+  // weight's file offset by accumulating getMemoryBytes() over the graph. The
+  // request must therefore reproduce the dtype the exporting graph used, which
+  // for a packed=false norm is the activation dtype -- exactly what
+  // getWeightDataType() yields here, and what the quantizer records in
+  // model_tensor_type. Hard-coding FP32 misreads an FP16-stored gamma *and*
+  // shifts every following weight's offset, and would disagree with the sibling
+  // implementations of this same on-disk weight (RMSNormLayerGPU,
+  // nntrainer::CudaRMSNormLayer, RMSNormLayerCl) which all use
+  // getWeightDataType(). A package that really stores FP32 gamma declares an
+  // FP32 activation dtype and lands here as FP32; the forward path still casts
+  // gamma at the multiply site for any mismatched case.
+  nntrainer::TensorDim gamma_dim(
+    1, 1, 1, dim[0].width(),
+    nntrainer::TensorDim::TensorType(context.getFormat(),
+                                     context.getWeightDataType()));
+  wt_idx[RMSParams::gamma] = context.requestWeight(
+    gamma_dim, nntrainer::props::InitializerInfo::Enum::NONE,
+    nntrainer::WeightRegularizer::NONE, 1.0f, 0.0f, "gamma",
+    // frozen in inference (upstream), trainable for --train_norms in training
+    context.getExecutionMode() == ml::train::ExecutionMode::TRAIN);
+
+  /**
+   * @note inv_rms cache: one value per row (batch*channel*height), populated
+   * by computeRMSNorm() during forwarding() and read back verbatim by
+   * calcDerivative()/calcGradient(). This must NOT be recomputed from the
+   * input tensor in calcDerivative/calcGradient: calcDerivative's outgoing
+   * derivative (dx) aliases this layer's own input buffer (nntrainer reuses
+   * the input's storage for the gradient), and for a mid-stack layer like
+   * this one, nntrainer's memory planner is also free to hand that same
+   * physical buffer to an unrelated tensor once forwarding()'s last forward
+   * consumer is done with it -- there can be many decoder layers between
+   * this layer's forward pass and its own backward pass. Recomputing ms/
+   * inv_rms by re-reading "the input" at that point silently reads whatever
+   * now occupies that memory, not the original activation, which showed up
+   * as ms collapsing to ~0 for most rows and inv_rms exploding into a
+   * roughly per-layer 2-8x gradient-norm amplification that compounds
+   * exponentially over a 28-layer stack (confirmed empirically: single-
+   * sample overfit diverges instead of converging). Caching inv_rms here
+   * (ITERATION_LIFESPAN, alive for the whole forward+backward iteration)
+   * mirrors how mha_core.cpp already caches its own training-time
+   * intermediates (train_q_roped/train_k_roped/train_attn_wt) instead of
+   * re-deriving them from possibly-reused buffers.
+   */
+  cache_inv_rms =
+    (context.getExecutionMode() == ml::train::ExecutionMode::TRAIN);
+  if (cache_inv_rms) {
+    nntrainer::TensorDim inv_rms_dim(dim[0]);
+    inv_rms_dim.width(1);
+    inv_rms_dim.setTensorType(
+      {context.getFormat(), nntrainer::TensorDim::DataType::FP32});
+    wt_idx[RMSParams::inv_rms] = context.requestTensor(
+      inv_rms_dim, "inv_rms", nntrainer::Initializer::NONE, false,
+      nntrainer::TensorLifespan::ITERATION_LIFESPAN);
+
+    /**
+     * @note x cache: under LoRA this layer is frozen, so nntrainer only keeps
+     * its input buffer alive through forwarding() (FORWARD_FUNC_LIFESPAN).
+     * calcGradient()/calcDerivative() still need x, so keep a private copy
+     * for the whole iteration instead of reading a possibly-reused buffer.
+     */
+    nntrainer::TensorDim x_dim(dim[0]);
+    x_dim.setTensorType(
+      {context.getFormat(), nntrainer::TensorDim::DataType::FP32});
+    wt_idx[RMSParams::x_cache] = context.requestTensor(
+      x_dim, "x_cache", nntrainer::Initializer::NONE, false,
+      nntrainer::TensorLifespan::ITERATION_LIFESPAN);
+  }
+}
+
+/**
+ * @brief calcDerivative for RMSNorm.
+ * @details y_i = x_i * inv_rms * gamma_i, with
+ *          inv_rms = 1 / sqrt(mean(x^2) + eps).
+ *          dL/dx_j = inv_rms * (gamma_j*dy_j)
+ *                    - inv_rms^3 * x_j * mean_i(gamma_i*dy_i*x_i)
+ *          dgamma is computed separately in calcGradient(), which the
+ *          framework only calls when the layer is trainable (gamma stays
+ *          frozen under LoRA-only training).
+ */
+void RMSNormLayer::calcDerivative(nntrainer::RunLayerContext &context) {
+  nntrainer::Tensor &in = context.getInput(SINGLE_INOUT_IDX);
+  nntrainer::Tensor &gamma = context.getWeight(wt_idx[RMSParams::gamma]);
+  const nntrainer::Tensor &dy = context.getIncomingDerivative(SINGLE_INOUT_IDX);
+  nntrainer::Tensor &dx = context.getOutgoingDerivative(SINGLE_INOUT_IDX);
+  const nntrainer::Tensor &inv_rms_cache =
+    context.getTensor(wt_idx[RMSParams::inv_rms]);
+
+  NNTR_THROW_IF(in.getDataType() != ml::train::TensorDim::DataType::FP32,
+                std::invalid_argument)
+    << "[rms_norm] calcDerivative only supports FP32 for now";
+
+  nntrainer::Tensor gamma_fp32 =
+    (gamma.getDataType() == ml::train::TensorDim::DataType::FP32)
+      ? gamma
+      : gamma.clone(ml::train::TensorDim::DataType::FP32);
+
+  const ml::train::TensorDim &in_dim = in.getDim();
+  const unsigned int width = in_dim.width();
+  const unsigned int rows_per_batch = in_dim.getFeatureLen() / width;
+  const unsigned int batch = in_dim.batch();
+  const unsigned int inv_rms_stride = inv_rms_cache.getDim().getFeatureLen();
+
+  const float *x =
+    context.getTensor(wt_idx[RMSParams::x_cache]).getData<float>();
+  const float *dy_ = dy.getData<float>();
+  const float *g = gamma_fp32.getData<float>();
+  const float *inv_rms_ = inv_rms_cache.getData<float>();
+  float *dx_ = dx.getData<float>();
+
+  for (unsigned int b = 0; b < batch; ++b) {
+    const float *x_b = x + b * in_dim.getFeatureLen();
+    const float *dy_b = dy_ + b * in_dim.getFeatureLen();
+    float *dx_b = dx_ + b * in_dim.getFeatureLen();
+    const float *inv_rms_b = inv_rms_ + b * inv_rms_stride;
+
+    for (unsigned int r = 0; r < rows_per_batch; ++r) {
+      const float *x_row = x_b + r * width;
+      const float *dy_row = dy_b + r * width;
+      float *dx_row = dx_b + r * width;
+
+      // Read back the inv_rms this row's forward pass computed, rather than
+      // recomputing it from x_row here -- see the note in finalize() for
+      // why re-deriving it from the (possibly since-reused) input buffer at
+      // this point is unsafe.
+      const float inv_rms = inv_rms_b[r];
+      const float inv_rms3 = inv_rms * inv_rms * inv_rms;
+
+      float sum_gdyx = 0.0f;
+      for (unsigned int w = 0; w < width; ++w)
+        sum_gdyx += g[w] * dy_row[w] * x_row[w];
+      float mean_gdyx = sum_gdyx / width;
+
+      for (unsigned int w = 0; w < width; ++w)
+        dx_row[w] =
+          inv_rms * (g[w] * dy_row[w]) - inv_rms3 * x_row[w] * mean_gdyx;
+    }
+  }
+}
+
+// nntrainer/layers/llm/swiglu_layer.cpp (this branch)
+/**
+ * @brief calcDerivative for SwiGLU.
+ * @details out = silu(gate) * up, gate = input[0], up = input[1],
+ *          silu(g) = g * sigmoid(g).
+ *          d(out)/d(gate) = up * silu'(gate),
+ *            silu'(g) = sigmoid(g) * (1 + g * (1 - sigmoid(g)))
+ *          d(out)/d(up) = silu(gate)
+ *          SwiGLU has no weights, so there is no calcGradient.
+ *
+ * @note nntrainer aliases each outgoing derivative onto its input's own buffer,
+ *       so d_gate IS gate and d_up IS up. Every input element must therefore be
+ *       read into a local before either output element at that index is
+ * written. gate/up come from the private caches filled in forwarding(), because
+ * the input buffers of this weightless layer are not guaranteed alive here.
+ */
+```

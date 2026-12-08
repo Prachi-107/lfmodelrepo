@@ -1,0 +1,17 @@
+{
+  "lr": 0.0003,
+  "epochs": 10,
+  "full_seq_loss": true,
+  "adam_eps": 0.0,
+  "lr_decay_steps": 0,
+  "seed": 42,
+  "seq_len": 64,
+  "vocab_size": 65536,
+  "train": {
+    "file": "train.tokens",
+    "count": 3,
+    "trained_tokens": 164
+  },
+  "valid": null,
+  "resume": ""
+}

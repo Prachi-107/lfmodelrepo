@@ -1,0 +1,15 @@
+{
+  "model_type": "CausalLM",
+  "model_tensor_type": "FP32-FP32",
+  "model_file_name": "nntr_qwen2_fp32.bin",
+  "fc_layer_dtype": "FP32",
+  "embedding_dtype": "FP32",
+  "lmhead_dtype": "FP32",
+  "bad_word_ids": [],
+  "fsu": false,
+  "num_to_generate": 64,
+  "init_seq_len": 64,
+  "max_seq_len": 512,
+  "batch_size": 1,
+  "tokenizer_file": "tokenizer.json"
+}

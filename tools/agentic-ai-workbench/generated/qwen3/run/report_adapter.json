@@ -1,0 +1,59 @@
+{
+  "at": "2026-12-06T18:08:42+00:00",
+  "target": "pc",
+  "device": "this PC (Intel64 Family 6 Model 183 Stepping 1, GenuineIntel, 24 logical CPUs) in Docker",
+  "image": "nntr-workbench-run:qwen3-lora-22cc1094ad68",
+  "cpus": null,
+  "memory": null,
+  "tokens": 48,
+  "repeat": 1,
+  "prompt": "What is NNTrainer?",
+  "weights": "C:\\Users\\Prachi Thakur\\Downloads\\nntrainer\\tools\\agentic-ai-workbench\\generated\\qwen3\\run\\model\\nntr_qwen3_fp32.bin",
+  "host_label": "Docker (Ubuntu 24.04, gcc-13)",
+  "ok": true,
+  "text": "Okay, I need to explain what NNTrainer is. Let me start by recalling what I know about neural networks. NNTrainer is a framework designed for training and deploying neural networks efficiently. It's built on top of C++ and uses",
+  "runs": [
+    {
+      "prefill_tokens": 14,
+      "prefill_ms": 408,
+      "generation_tokens": 48,
+      "generation_ms": 7496,
+      "total_ms": 7930,
+      "peak_memory_kb": 2502652,
+      "init_ms": 140.967248,
+      "load_ms": 7983.0004,
+      "prompt": "<|im_start|>user\nWhat is NNTrainer?<|im_end|>\n<|im_start|>assistant\n",
+      "text": "Okay, I need to explain what NNTrainer is. Let me start by recalling what I know about neural networks. NNTrainer is a framework designed for training and deploying neural networks efficiently. It's built on top of C++ and uses",
+      "prefill_tps": 34.31,
+      "generation_tps": 6.4,
+      "exit_code": 0
+    }
+  ],
+  "summary": {
+    "prefill_tps": 34.31,
+    "generation_tps": 6.4,
+    "prefill_ms": 408.0,
+    "generation_ms": 7496.0,
+    "total_ms": 7930.0,
+    "load_ms": 7983.0
+  },
+  "peak_memory_kb": 2502652,
+  "error": "",
+  "per_layer": false,
+  "warmup": true,
+  "adapter": {
+    "path": "C:\\Users\\Prachi Thakur\\Downloads\\nntrainer\\tools\\agentic-ai-workbench\\generated\\qwen3\\train\\runs\\20261206-180640\\lora_adapter.bin",
+    "rank": 8,
+    "alpha": 16,
+    "targets": [
+      "ffn_down",
+      "ffn_gate",
+      "ffn_up",
+      "wk",
+      "wo",
+      "wq",
+      "wv"
+    ],
+    "trained_at": "2026-12-06T18:06:41+00:00"
+  }
+}

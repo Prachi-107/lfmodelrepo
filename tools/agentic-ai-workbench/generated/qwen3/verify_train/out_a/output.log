@@ -1,0 +1,16 @@
+[DETERMINISM] DETDEF_MARKER_F arm=fast-NONDETERMINISTIC image_bundle=0 window_max=0
+WORKBENCH_LORA_LAYOUT [{"name":"layer0_wq:loraA","dim":[1,1,64,4],"len":256},{"name":"layer0_wq:loraB","dim":[1,1,4,128],"len":512},{"name":"layer0_wk:loraA","dim":[1,1,64,4],"len":256},{"name":"layer0_wk:loraB","dim":[1,1,4,64],"len":256},{"name":"layer0_wv:loraA","dim":[1,1,64,4],"len":256},{"name":"layer0_wv:loraB","dim":[1,1,4,64],"len":256},{"name":"layer0_attention_out:loraA","dim":[1,1,128,4],"len":512},{"name":"layer0_attention_out:loraB","dim":[1,1,4,64],"len":256},{"name":"layer0_ffn_up:loraA","dim":[1,1,64,4],"len":256},{"name":"layer0_ffn_up:loraB","dim":[1,1,4,64],"len":256},{"name":"layer0_ffn_gate:loraA","dim":[1,1,64,4],"len":256},{"name":"layer0_ffn_gate:loraB","dim":[1,1,4,64],"len":256},{"name":"layer0_ffn_down:loraA","dim":[1,1,64,4],"len":256},{"name":"layer0_ffn_down:loraB","dim":[1,1,4,64],"len":256},{"name":"layer1_wq:loraA","dim":[1,1,64,4],"len":256},{"name":"layer1_wq:loraB","dim":[1,1,4,128],"len":512},{"name":"layer1_wk:loraA","dim":[1,1,64,4],"len":256},{"name":"layer1_wk:loraB","dim":[1,1,4,64],"len":256},{"name":"layer1_wv:loraA","dim":[1,1,64,4],"len":256},{"name":"layer1_wv:loraB","dim":[1,1,4,64],"len":256},{"name":"layer1_attention_out:loraA","dim":[1,1,128,4],"len":512},{"name":"layer1_attention_out:loraB","dim":[1,1,4,64],"len":256},{"name":"layer1_ffn_up:loraA","dim":[1,1,64,4],"len":256},{"name":"layer1_ffn_up:loraB","dim":[1,1,4,64],"len":256},{"name":"layer1_ffn_gate:loraA","dim":[1,1,64,4],"len":256},{"name":"layer1_ffn_gate:loraB","dim":[1,1,4,64],"len":256},{"name":"layer1_ffn_down:loraA","dim":[1,1,64,4],"len":256},{"name":"layer1_ffn_down:loraB","dim":[1,1,4,64],"len":256}]
+WORKBENCH_FC_LAYOUT [{"name":"layer0_wq","weight":[64,128],"lora":true},{"name":"layer0_wk","weight":[64,64],"lora":true},{"name":"layer0_wv","weight":[64,64],"lora":true},{"name":"layer0_attention_out","weight":[128,64],"lora":true},{"name":"layer0_ffn_up","weight":[64,64],"lora":true},{"name":"layer0_ffn_gate","weight":[64,64],"lora":true},{"name":"layer0_ffn_down","weight":[64,64],"lora":true},{"name":"layer1_wq","weight":[64,128],"lora":true},{"name":"layer1_wk","weight":[64,64],"lora":true},{"name":"layer1_wv","weight":[64,64],"lora":true},{"name":"layer1_attention_out","weight":[128,64],"lora":true},{"name":"layer1_ffn_up","weight":[64,64],"lora":true},{"name":"layer1_ffn_gate","weight":[64,64],"lora":true},{"name":"layer1_ffn_down","weight":[64,64],"lora":true}]
+WORKBENCH_TRAIN_START {"load_ms":41.711239,"rss_kb":25896,"train_windows":1,"valid_windows":0}
+#1/2 [          0           ]  ( Training Loss: 5.09745 )
+#1/2 - Training Loss: 5.09745
+
+WORKBENCH_TRAIN_EPOCH {"epoch":1,"train_loss":5.09745455,"steps":1,"epoch_ms":8.603588,"total_ms":8.604481,"rss_kb":26468}
+#2/2 [          0           ]  ( Training Loss: 3.87829 )
+#2/2 - Training Loss: 3.87829
+
+WORKBENCH_TRAIN_EPOCH {"epoch":2,"train_loss":3.87829018,"steps":1,"epoch_ms":3.950007,"total_ms":12.770592,"rss_kb":26472}
+
+WORKBENCH_TRAINABLE []
+
+WORKBENCH_TRAIN_DONE {"epochs":2,"train_ms":13.025209,"peak_rss_kb":26472}

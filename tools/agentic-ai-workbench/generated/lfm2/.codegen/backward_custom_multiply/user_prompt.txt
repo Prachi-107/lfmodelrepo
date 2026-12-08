@@ -1,0 +1,513 @@
+# Task
+The layer type "custom_multiply" (class causallm::CustomMultiplyLayer, header custom_multiply.h) has a calcDerivative that reads
+its inputs (context.getInput), which nntrainer does not keep for calcDerivative in training
+(rule 3), so its gradient is computed from overwritten memory. If the base can run in place
+(an `inplace` property), the training layer always runs with inplace=false.
+Write a training layer that wraps it. causallm::CustomMultiplyLayer is declared `final`, so it cannot be
+derived from (do not get around that, e.g. with `#define final`):
+
+- custom_multiply_train_layer.h: declares `class CustomMultiplyTrainLayer : public nntrainer::Layer`
+  holding one `causallm::CustomMultiplyLayer base_` member, in namespace causallm, with
+  `inline static const std::string type = "custom_multiply_train";`, getType() returning it, and
+  supportBackwarding() returning true. Include the base header as
+  `#include <custom_multiply.h>`.
+- custom_multiply_train_layer.cpp: its definitions.
+- Optionally custom_multiply_train_check.json: {"inputs": [[B, C, H, W], ...], "outputs": n,
+  "properties": ["key=value", ...]} for the gradient check, when the default
+  {"inputs": [[1, 1, 5, 6]], "outputs": 1, "properties": []} does not fit this layer (at most 512 input values
+  in all; properties go to setProperty()).
+
+# Rules
+1. Do not change the base layer; wrap it. Forward to base_ everything inference
+   does -- setProperty(), finalize(), incremental_forwarding(), forwarding(context, false),
+   exportTo(), setBatch() -- so the inference paths run the base's own code. base_.finalize(context)
+   requests the base's weights and tensors in the context in order (the first requestWeight is
+   weight 0); request what you add after it (your indices follow the base's).
+2. Training calls forwarding(context, true) on the whole sequence (the input's height),
+   never incremental_forwarding. It must compute exactly what incremental_forwarding(context,
+   0, T, false) computes for every position. Leave the inference paths as they are.
+3. nntrainer calls calcGradient first, then calcDerivative. It writes each outgoing derivative
+   (context.getOutgoingDerivative(i)) into input i's own buffer, which may also hold other
+   data by then: calcDerivative must not read context.getInput(i). Whatever the backward pass
+   needs from the forward pass, cache it in forwarding(training) in a tensor requested in
+   finalize() with nntrainer::TensorLifespan::ITERATION_LIFESPAN (as rms_norm's x_cache
+   below). Assign every element of each outgoing derivative (never +=).
+4. calcGradient is called whenever the layer node is trainable, even when every weight was
+   requested with trainable=false (most CausalLM weights are frozen under LoRA). For such
+   weights it must do nothing and must not throw (say so in a comment). For a weight that
+   trains (context.weightHasGradient(i)), write its gradient into context.getWeightGrad(i):
+   assign when context.isGradientFirstAccess(i), add otherwise.
+5. Handle every batch row. Include only headers the base layer already uses and the standard
+   library. No printing, no new dependencies.
+
+# How it is checked
+A generated gtest builds CustomMultiplyTrainLayer from what its finalize() requests (inputs filled with
+values in [-0.5, 0.5), weights likewise) and checks:
+- forwarding(training) equals incremental_forwarding(0, T, false) on the same input;
+- calcDerivative against central finite differences of loss = sum(y * dy)
+  (eps 0.001, |analytic - numeric| <= 0.002 + 0.02 * |numeric|);
+- calcGradient the same way, for the weights that train;
+- calcDerivative again with dx sharing x's buffer, which holds other values after the
+  forward pass and calcGradient.
+
+
+# The base layer: custom_multiply.h
+```cpp
+// SPDX-License-Identifier: Apache-2.0
+/**
+ * Copyright (C) 2026 Seunghui Lee <shsh1004.lee@samsung.com>
+ *
+ * @file   custom_multiply.h
+ * @date   02 April 2026
+ * @brief  Custom multiply layer for CausalLM
+ * @see    https://github.com/nntrainer/nntrainer
+ * @author Seunghui Lee <shsh1004.lee@samsung.com>
+ * @bug    No known bugs except for NYI items
+ *
+ */
+
+#ifndef __CUSTOM_MULTIPLY_LAYER_H__
+#define __CUSTOM_MULTIPLY_LAYER_H__
+#ifdef __cplusplus
+
+#pragma once
+#ifdef _WIN32
+#define WIN_EXPORT __declspec(dllexport)
+#else
+#define WIN_EXPORT
+#endif
+
+#include <common_properties.h>
+#include <layer_context.h>
+#include <layer_devel.h>
+#include <node_exporter.h>
+
+namespace causallm {
+
+/**
+ * @brief Custom elementwise multiply layer.
+ *
+ * @note Supports the same broadcasting rule as nntrainer's multiply layer.
+ *       incremental_forwarding() is overridden to avoid the generic binary-op
+ *       incremental slicing assumption on height axis.
+ *       Supports in-place execution when inplace=true property is set.
+ */
+WIN_EXPORT class CustomMultiplyLayer final : public nntrainer::Layer {
+public:
+  WIN_EXPORT CustomMultiplyLayer();
+  WIN_EXPORT ~CustomMultiplyLayer() {}
+
+  WIN_EXPORT void finalize(nntrainer::InitLayerContext &context) override;
+
+  WIN_EXPORT void forwarding(nntrainer::RunLayerContext &context,
+                             bool training) override;
+
+  WIN_EXPORT void incremental_forwarding(nntrainer::RunLayerContext &context,
+                                         unsigned int from, unsigned int to,
+                                         bool training) override;
+
+  WIN_EXPORT void calcDerivative(nntrainer::RunLayerContext &context) override;
+
+  WIN_EXPORT bool supportBackwarding() const override {
+    return support_backwarding;
+  }
+
+  WIN_EXPORT void
+  exportTo(nntrainer::Exporter &exporter,
+           const ml::train::ExportMethods &method) const override {}
+
+  WIN_EXPORT const std::string getType() const override {
+    return CustomMultiplyLayer::type;
+  }
+
+  WIN_EXPORT void setProperty(const std::vector<std::string> &values) override;
+
+  /**
+   * @brief Get the inplace direction for the tensor operation layer
+   * @return InPlaceDirection
+   */
+  nntrainer::InPlaceDirection getInPlaceDirection() override {
+    if (!supportInPlace())
+      return nntrainer::InPlaceDirection::NONE;
+    if (std::get<nntrainer::props::InPlaceDirectionProp>(multiply_props)
+          .empty() ||
+        (std::get<nntrainer::props::InPlaceDirectionProp>(multiply_props)
+           .get() == "left")) {
+      return nntrainer::InPlaceDirection::LEFT;
+    } else {
+      return nntrainer::InPlaceDirection::RIGHT;
+    }
+  }
+
+  /**
+   * @brief Initialize the in-place settings of the layer
+   * @return InPlaceType
+   */
+  nntrainer::InPlaceType initializeInPlace() final {
+    if (std::get<nntrainer::props::InPlaceProp>(multiply_props).empty() ||
+        !std::get<nntrainer::props::InPlaceProp>(multiply_props).get()) {
+      is_inplace = false;
+      support_backwarding = true;
+    } else {
+      is_inplace = true;
+      support_backwarding = false;
+    }
+
+    if (!supportInPlace())
+      return nntrainer::InPlaceType::NONE;
+    else
+      return nntrainer::InPlaceType::NON_RESTRICTING;
+  }
+
+  inline static const std::string type = "custom_multiply";
+
+protected:
+  std::tuple<nntrainer::props::Print, nntrainer::props::InPlaceProp,
+             nntrainer::props::InPlaceDirectionProp>
+    multiply_props;
+  bool support_backwarding; /**< support backwarding */
+
+private:
+  static constexpr size_t OUT_IDX = 0;
+  static constexpr size_t INPUT_IDX_0 = 0;
+  static constexpr size_t INPUT_IDX_1 = 1;
+};
+
+} // namespace causallm
+
+#endif /* __cplusplus */
+#endif /* __CUSTOM_MULTIPLY_LAYER_H__ */
+
+```
+
+# The base layer: custom_multiply.cpp
+```cpp
+// SPDX-License-Identifier: Apache-2.0
+/**
+ * Copyright (C) 2026 Seunghui Lee <shsh1004.lee@samsung.com>
+ *
+ * @file   custom_multiply.cpp
+ * @date   02 April 2026
+ * @brief  Custom multiply layer for CausalLM
+ * @see    https://github.com/nntrainer/nntrainer
+ * @author Seunghui Lee <shsh1004.lee@samsung.com>
+ * @bug    No known bugs except for NYI items
+ *
+ */
+
+#include <custom_multiply.h>
+
+#include <nntrainer_error.h>
+#include <nntrainer_log.h>
+#include <util_func.h>
+
+namespace causallm {
+
+CustomMultiplyLayer::CustomMultiplyLayer() :
+  Layer(),
+  multiply_props(nntrainer::props::Print(), nntrainer::props::InPlaceProp(),
+                 nntrainer::props::InPlaceDirectionProp()),
+  support_backwarding(false) {}
+
+void CustomMultiplyLayer::finalize(nntrainer::InitLayerContext &context) {
+  NNTR_THROW_IF(context.getNumInputs() != 2, std::invalid_argument)
+    << "CustomMultiplyLayer requires exactly 2 inputs";
+
+  const auto &input_dims = context.getInputDimensions();
+  nntrainer::TensorDim out_dim = input_dims[0];
+  nntrainer::TensorDim dim1 = input_dims[1];
+
+  // Same broadcasting rule as MultiplyLayer
+  for (unsigned int i = 0; i < ml::train::TensorDim::MAXDIM; ++i) {
+    if (out_dim[i] != dim1[i]) {
+      if (out_dim[i] == 1) {
+        out_dim.setTensorDim(i, dim1[i]);
+      } else if (dim1[i] != 1) {
+        throw std::invalid_argument(
+          "CustomMultiplyLayer: incompatible shapes for broadcasting at dim " +
+          std::to_string(i) + " (" + std::to_string(out_dim[i]) + " vs " +
+          std::to_string(dim1[i]) + ")");
+      }
+    }
+  }
+
+  context.setOutputDimensions({out_dim});
+}
+
+void CustomMultiplyLayer::forwarding(nntrainer::RunLayerContext &context,
+                                     bool training) {
+  nntrainer::Tensor &out = context.getOutput(OUT_IDX);
+  const nntrainer::Tensor &in0 = context.getInput(INPUT_IDX_0);
+  const nntrainer::Tensor &in1 = context.getInput(INPUT_IDX_1);
+
+  if (!context.getInPlace()) {
+    out.copy(in0);
+  }
+  out.multiply_i(in1);
+}
+
+void CustomMultiplyLayer::incremental_forwarding(
+  nntrainer::RunLayerContext &context, unsigned int from, unsigned int to,
+  bool training) {
+
+  NNTR_THROW_IF(to <= from, std::invalid_argument)
+    << "CustomMultiplyLayer::incremental_forwarding requires to > from";
+
+  nntrainer::Tensor &out = context.getOutput(OUT_IDX);
+  const nntrainer::Tensor &in0 = context.getInput(INPUT_IDX_0);
+  nntrainer::Tensor &in1 = context.getInput(INPUT_IDX_1);
+
+  nntrainer::TensorDim out_dim = out.getDim();
+  nntrainer::TensorDim in0_dim = in0.getDim();
+  nntrainer::TensorDim in1_dim = in1.getDim();
+
+  const unsigned int batch_size = out.batch();
+  const unsigned int step_height = to - from;
+  const bool in1_broadcast = (in1_dim.height() == 1);
+
+  // Pre-compute dimensions (same pattern as addition_layer)
+  const size_t out_feature_len = out_dim.getFeatureLen();
+  const size_t in0_feature_len = in0_dim.getFeatureLen();
+  const size_t in1_feature_len = in1_dim.getFeatureLen();
+
+  // Output step dimension
+  nntrainer::TensorDim out_step_dim = out_dim;
+  out_step_dim.batch(1);
+  out_step_dim.height(step_height);
+
+  // Input step dimensions
+  nntrainer::TensorDim in0_step_dim = in0_dim;
+  in0_step_dim.batch(1);
+  in0_step_dim.height(step_height);
+
+  nntrainer::TensorDim in1_step_dim = in1_dim;
+  in1_step_dim.batch(1);
+  in1_step_dim.height(in1_broadcast ? 1 : step_height);
+
+  // Batch loop - same pattern as addition_layer.cpp (no 'from' in offset)
+  for (unsigned int b = 0; b < batch_size; ++b) {
+    // Follow addition_layer pattern: b * getFeatureLen()
+    const size_t out_offset = b * out_feature_len;
+    const size_t in0_offset = b * in0_feature_len;
+    const size_t in1_offset = b * in1_feature_len;
+
+    nntrainer::Tensor out_step =
+      out.getSharedDataTensor(out_step_dim, out_offset, true);
+    nntrainer::Tensor in0_step =
+      in0.getSharedDataTensor(in0_step_dim, in0_offset, true);
+    nntrainer::Tensor in1_step =
+      in1.getSharedDataTensor(in1_step_dim, in1_offset, true);
+
+    if (!context.getInPlace()) {
+      out_step.copy(in0_step);
+    }
+    out_step.multiply_i(in1_step);
+  }
+}
+
+void CustomMultiplyLayer::calcDerivative(nntrainer::RunLayerContext &context) {
+  // For element-wise multiply: d(in0) = d(out) * in1, d(in1) = d(out) * in0
+  context.getOutgoingDerivative(INPUT_IDX_0)
+    .copy(context.getIncomingDerivative(OUT_IDX).multiply(
+      context.getInput(INPUT_IDX_1)));
+
+  context.getOutgoingDerivative(INPUT_IDX_1)
+    .copy(context.getIncomingDerivative(OUT_IDX).multiply(
+      context.getInput(INPUT_IDX_0)));
+}
+
+void CustomMultiplyLayer::setProperty(const std::vector<std::string> &values) {
+  auto remain_props = loadProperties(values, multiply_props);
+  NNTR_THROW_IF(!remain_props.empty(), std::invalid_argument)
+    << "[CustomMultiplyLayer] Unknown Layer Properties count "
+    << std::to_string(values.size());
+}
+
+#ifdef PLUGGABLE
+
+nntrainer::Layer *create_custom_multiply_layer() {
+  auto layer = new CustomMultiplyLayer();
+  return layer;
+}
+
+void destroy_custom_multiply_layer(nntrainer::Layer *layer) { delete layer; }
+
+extern "C" {
+nntrainer::LayerPluggable ml_train_layer_pluggable{
+  create_custom_multiply_layer, destroy_custom_multiply_layer};
+}
+
+#endif
+
+} // namespace causallm
+
+```
+
+# Examples of backward passes in this nntrainer branch
+```cpp
+// Applications/CausalLM/layers/rms_norm.cpp (this branch)
+void RMSNormLayer::finalize(nntrainer::InitLayerContext &context) {
+  std::vector<nntrainer::TensorDim> dim = context.getInputDimensions();
+  context.setOutputDimensions(dim);
+
+  if (!std::get<nntrainer::props::SkipPrefill>(rms_props).empty())
+    skip_prefill = std::get<nntrainer::props::SkipPrefill>(rms_props).get();
+
+  // gamma is an unquantized weight read straight out of the model .bin, and
+  // the .bin carries no per-tensor dtype: NeuralNetwork::load() derives every
+  // weight's file offset by accumulating getMemoryBytes() over the graph. The
+  // request must therefore reproduce the dtype the exporting graph used, which
+  // for a packed=false norm is the activation dtype -- exactly what
+  // getWeightDataType() yields here, and what the quantizer records in
+  // model_tensor_type. Hard-coding FP32 misreads an FP16-stored gamma *and*
+  // shifts every following weight's offset, and would disagree with the sibling
+  // implementations of this same on-disk weight (RMSNormLayerGPU,
+  // nntrainer::CudaRMSNormLayer, RMSNormLayerCl) which all use
+  // getWeightDataType(). A package that really stores FP32 gamma declares an
+  // FP32 activation dtype and lands here as FP32; the forward path still casts
+  // gamma at the multiply site for any mismatched case.
+  nntrainer::TensorDim gamma_dim(
+    1, 1, 1, dim[0].width(),
+    nntrainer::TensorDim::TensorType(context.getFormat(),
+                                     context.getWeightDataType()));
+  wt_idx[RMSParams::gamma] = context.requestWeight(
+    gamma_dim, nntrainer::props::InitializerInfo::Enum::NONE,
+    nntrainer::WeightRegularizer::NONE, 1.0f, 0.0f, "gamma",
+    // frozen in inference (upstream), trainable for --train_norms in training
+    context.getExecutionMode() == ml::train::ExecutionMode::TRAIN);
+
+  /**
+   * @note inv_rms cache: one value per row (batch*channel*height), populated
+   * by computeRMSNorm() during forwarding() and read back verbatim by
+   * calcDerivative()/calcGradient(). This must NOT be recomputed from the
+   * input tensor in calcDerivative/calcGradient: calcDerivative's outgoing
+   * derivative (dx) aliases this layer's own input buffer (nntrainer reuses
+   * the input's storage for the gradient), and for a mid-stack layer like
+   * this one, nntrainer's memory planner is also free to hand that same
+   * physical buffer to an unrelated tensor once forwarding()'s last forward
+   * consumer is done with it -- there can be many decoder layers between
+   * this layer's forward pass and its own backward pass. Recomputing ms/
+   * inv_rms by re-reading "the input" at that point silently reads whatever
+   * now occupies that memory, not the original activation, which showed up
+   * as ms collapsing to ~0 for most rows and inv_rms exploding into a
+   * roughly per-layer 2-8x gradient-norm amplification that compounds
+   * exponentially over a 28-layer stack (confirmed empirically: single-
+   * sample overfit diverges instead of converging). Caching inv_rms here
+   * (ITERATION_LIFESPAN, alive for the whole forward+backward iteration)
+   * mirrors how mha_core.cpp already caches its own training-time
+   * intermediates (train_q_roped/train_k_roped/train_attn_wt) instead of
+   * re-deriving them from possibly-reused buffers.
+   */
+  cache_inv_rms =
+    (context.getExecutionMode() == ml::train::ExecutionMode::TRAIN);
+  if (cache_inv_rms) {
+    nntrainer::TensorDim inv_rms_dim(dim[0]);
+    inv_rms_dim.width(1);
+    inv_rms_dim.setTensorType(
+      {context.getFormat(), nntrainer::TensorDim::DataType::FP32});
+    wt_idx[RMSParams::inv_rms] = context.requestTensor(
+      inv_rms_dim, "inv_rms", nntrainer::Initializer::NONE, false,
+      nntrainer::TensorLifespan::ITERATION_LIFESPAN);
+
+    /**
+     * @note x cache: under LoRA this layer is frozen, so nntrainer only keeps
+     * its input buffer alive through forwarding() (FORWARD_FUNC_LIFESPAN).
+     * calcGradient()/calcDerivative() still need x, so keep a private copy
+     * for the whole iteration instead of reading a possibly-reused buffer.
+     */
+    nntrainer::TensorDim x_dim(dim[0]);
+    x_dim.setTensorType(
+      {context.getFormat(), nntrainer::TensorDim::DataType::FP32});
+    wt_idx[RMSParams::x_cache] = context.requestTensor(
+      x_dim, "x_cache", nntrainer::Initializer::NONE, false,
+      nntrainer::TensorLifespan::ITERATION_LIFESPAN);
+  }
+}
+
+/**
+ * @brief calcDerivative for RMSNorm.
+ * @details y_i = x_i * inv_rms * gamma_i, with
+ *          inv_rms = 1 / sqrt(mean(x^2) + eps).
+ *          dL/dx_j = inv_rms * (gamma_j*dy_j)
+ *                    - inv_rms^3 * x_j * mean_i(gamma_i*dy_i*x_i)
+ *          dgamma is computed separately in calcGradient(), which the
+ *          framework only calls when the layer is trainable (gamma stays
+ *          frozen under LoRA-only training).
+ */
+void RMSNormLayer::calcDerivative(nntrainer::RunLayerContext &context) {
+  nntrainer::Tensor &in = context.getInput(SINGLE_INOUT_IDX);
+  nntrainer::Tensor &gamma = context.getWeight(wt_idx[RMSParams::gamma]);
+  const nntrainer::Tensor &dy = context.getIncomingDerivative(SINGLE_INOUT_IDX);
+  nntrainer::Tensor &dx = context.getOutgoingDerivative(SINGLE_INOUT_IDX);
+  const nntrainer::Tensor &inv_rms_cache =
+    context.getTensor(wt_idx[RMSParams::inv_rms]);
+
+  NNTR_THROW_IF(in.getDataType() != ml::train::TensorDim::DataType::FP32,
+                std::invalid_argument)
+    << "[rms_norm] calcDerivative only supports FP32 for now";
+
+  nntrainer::Tensor gamma_fp32 =
+    (gamma.getDataType() == ml::train::TensorDim::DataType::FP32)
+      ? gamma
+      : gamma.clone(ml::train::TensorDim::DataType::FP32);
+
+  const ml::train::TensorDim &in_dim = in.getDim();
+  const unsigned int width = in_dim.width();
+  const unsigned int rows_per_batch = in_dim.getFeatureLen() / width;
+  const unsigned int batch = in_dim.batch();
+  const unsigned int inv_rms_stride = inv_rms_cache.getDim().getFeatureLen();
+
+  const float *x =
+    context.getTensor(wt_idx[RMSParams::x_cache]).getData<float>();
+  const float *dy_ = dy.getData<float>();
+  const float *g = gamma_fp32.getData<float>();
+  const float *inv_rms_ = inv_rms_cache.getData<float>();
+  float *dx_ = dx.getData<float>();
+
+  for (unsigned int b = 0; b < batch; ++b) {
+    const float *x_b = x + b * in_dim.getFeatureLen();
+    const float *dy_b = dy_ + b * in_dim.getFeatureLen();
+    float *dx_b = dx_ + b * in_dim.getFeatureLen();
+    const float *inv_rms_b = inv_rms_ + b * inv_rms_stride;
+
+    for (unsigned int r = 0; r < rows_per_batch; ++r) {
+      const float *x_row = x_b + r * width;
+      const float *dy_row = dy_b + r * width;
+      float *dx_row = dx_b + r * width;
+
+      // Read back the inv_rms this row's forward pass computed, rather than
+      // recomputing it from x_row here -- see the note in finalize() for
+      // why re-deriving it from the (possibly since-reused) input buffer at
+      // this point is unsafe.
+      const float inv_rms = inv_rms_b[r];
+      const float inv_rms3 = inv_rms * inv_rms * inv_rms;
+
+      float sum_gdyx = 0.0f;
+      for (unsigned int w = 0; w < width; ++w)
+        sum_gdyx += g[w] * dy_row[w] * x_row[w];
+      float mean_gdyx = sum_gdyx / width;
+
+      for (unsigned int w = 0; w < width; ++w)
+        dx_row[w] =
+          inv_rms * (g[w] * dy_row[w]) - inv_rms3 * x_row[w] * mean_gdyx;
+    }
+  }
+}
+
+// nntrainer/layers/llm/swiglu_layer.cpp (this branch)
+/**
+ * @brief calcDerivative for SwiGLU.
+ * @details out = silu(gate) * up, gate = input[0], up = input[1],
+ *          silu(g) = g * sigmoid(g).
+ *          d(out)/d(gate) = up * silu'(gate),
+ *            silu'(g) = sigmoid(g) * (1 + g * (1 - sigmoid(g)))
+ *          d(out)/d(up) = silu(gate)
+ *          SwiGLU has no weights, so there is no calcGradient.
+ *
+ * @note nntrainer aliases each outgoing derivative onto its input's own buffer,
+ *       so d_gate IS gate and d_up IS up. Every input element must therefore be
+ *       read into a local before either output element at that index is
+ * written. gate/up come from the private caches filled in forwarding(), because
+ * the input buffers of this weightless layer are not guaranteed alive here.
+ */
+```

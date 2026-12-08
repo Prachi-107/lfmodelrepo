@@ -1,0 +1,29 @@
+{
+  "model_type": "CausalLM",
+  "model_tensor_type": "FP32-FP32",
+  "model_file_name": "nntr_lfm2_tiny_fp32.bin",
+  "fc_layer_dtype": "FP32",
+  "embedding_dtype": "FP32",
+  "lmhead_dtype": "FP32",
+  "bad_word_ids": [],
+  "fsu": false,
+  "num_to_generate": 1,
+  "init_seq_len": 8,
+  "max_seq_len": 8,
+  "batch_size": 1,
+  "tokenizer_file": "tokenizer.json",
+  "lora_rank": 4,
+  "lora_alpha": 8,
+  "lora_target": [
+    "conv_in_proj",
+    "conv_out_proj",
+    "ffn_down",
+    "ffn_gate",
+    "ffn_up",
+    "wk",
+    "wo",
+    "wq",
+    "wv"
+  ],
+  "lora_train_norms": false
+}

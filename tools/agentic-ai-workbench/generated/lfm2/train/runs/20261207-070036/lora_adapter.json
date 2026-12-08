@@ -1,0 +1,1867 @@
+{
+  "format": "nntrainer LoRA adapter: raw FP32 loraA / loraB per fully_connected, in graph order (Transformer::save_weight_lora)",
+  "model": "LiquidAI/LFM2-350M",
+  "slug": "lfm2",
+  "class": "Lfm2WorkbenchCausalLM",
+  "files_hash": "9daf02430d9eeb09",
+  "rank": 8,
+  "alpha": 16,
+  "targets": [
+    "conv_in_proj",
+    "conv_out_proj",
+    "ffn_down",
+    "ffn_gate",
+    "ffn_up",
+    "wk",
+    "wo",
+    "wq",
+    "wv"
+  ],
+  "base_weights": "nntr_lfm2_fp32.bin",
+  "tensors": [
+    {
+      "name": "layer0_conv_in_proj:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer0_conv_in_proj:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        3072
+      ],
+      "len": 24576
+    },
+    {
+      "name": "layer0_conv_out_proj:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer0_conv_out_proj:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer0_ffn_up:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer0_ffn_up:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        4608
+      ],
+      "len": 36864
+    },
+    {
+      "name": "layer0_ffn_gate:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer0_ffn_gate:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        4608
+      ],
+      "len": 36864
+    },
+    {
+      "name": "layer0_ffn_down:loraA",
+      "dim": [
+        1,
+        1,
+        4608,
+        8
+      ],
+      "len": 36864
+    },
+    {
+      "name": "layer0_ffn_down:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer1_conv_in_proj:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer1_conv_in_proj:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        3072
+      ],
+      "len": 24576
+    },
+    {
+      "name": "layer1_conv_out_proj:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer1_conv_out_proj:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer1_ffn_up:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer1_ffn_up:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        4608
+      ],
+      "len": 36864
+    },
+    {
+      "name": "layer1_ffn_gate:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer1_ffn_gate:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        4608
+      ],
+      "len": 36864
+    },
+    {
+      "name": "layer1_ffn_down:loraA",
+      "dim": [
+        1,
+        1,
+        4608,
+        8
+      ],
+      "len": 36864
+    },
+    {
+      "name": "layer1_ffn_down:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer2_wq:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer2_wq:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer2_wk:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer2_wk:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        512
+      ],
+      "len": 4096
+    },
+    {
+      "name": "layer2_wv:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer2_wv:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        512
+      ],
+      "len": 4096
+    },
+    {
+      "name": "layer2_attention_out:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer2_attention_out:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer2_ffn_up:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer2_ffn_up:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        4608
+      ],
+      "len": 36864
+    },
+    {
+      "name": "layer2_ffn_gate:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer2_ffn_gate:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        4608
+      ],
+      "len": 36864
+    },
+    {
+      "name": "layer2_ffn_down:loraA",
+      "dim": [
+        1,
+        1,
+        4608,
+        8
+      ],
+      "len": 36864
+    },
+    {
+      "name": "layer2_ffn_down:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer3_conv_in_proj:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer3_conv_in_proj:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        3072
+      ],
+      "len": 24576
+    },
+    {
+      "name": "layer3_conv_out_proj:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer3_conv_out_proj:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer3_ffn_up:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer3_ffn_up:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        4608
+      ],
+      "len": 36864
+    },
+    {
+      "name": "layer3_ffn_gate:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer3_ffn_gate:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        4608
+      ],
+      "len": 36864
+    },
+    {
+      "name": "layer3_ffn_down:loraA",
+      "dim": [
+        1,
+        1,
+        4608,
+        8
+      ],
+      "len": 36864
+    },
+    {
+      "name": "layer3_ffn_down:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer4_conv_in_proj:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer4_conv_in_proj:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        3072
+      ],
+      "len": 24576
+    },
+    {
+      "name": "layer4_conv_out_proj:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer4_conv_out_proj:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer4_ffn_up:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer4_ffn_up:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        4608
+      ],
+      "len": 36864
+    },
+    {
+      "name": "layer4_ffn_gate:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer4_ffn_gate:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        4608
+      ],
+      "len": 36864
+    },
+    {
+      "name": "layer4_ffn_down:loraA",
+      "dim": [
+        1,
+        1,
+        4608,
+        8
+      ],
+      "len": 36864
+    },
+    {
+      "name": "layer4_ffn_down:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer5_wq:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer5_wq:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer5_wk:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer5_wk:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        512
+      ],
+      "len": 4096
+    },
+    {
+      "name": "layer5_wv:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer5_wv:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        512
+      ],
+      "len": 4096
+    },
+    {
+      "name": "layer5_attention_out:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer5_attention_out:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer5_ffn_up:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer5_ffn_up:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        4608
+      ],
+      "len": 36864
+    },
+    {
+      "name": "layer5_ffn_gate:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer5_ffn_gate:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        4608
+      ],
+      "len": 36864
+    },
+    {
+      "name": "layer5_ffn_down:loraA",
+      "dim": [
+        1,
+        1,
+        4608,
+        8
+      ],
+      "len": 36864
+    },
+    {
+      "name": "layer5_ffn_down:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer6_conv_in_proj:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer6_conv_in_proj:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        3072
+      ],
+      "len": 24576
+    },
+    {
+      "name": "layer6_conv_out_proj:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer6_conv_out_proj:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer6_ffn_up:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer6_ffn_up:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        4608
+      ],
+      "len": 36864
+    },
+    {
+      "name": "layer6_ffn_gate:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer6_ffn_gate:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        4608
+      ],
+      "len": 36864
+    },
+    {
+      "name": "layer6_ffn_down:loraA",
+      "dim": [
+        1,
+        1,
+        4608,
+        8
+      ],
+      "len": 36864
+    },
+    {
+      "name": "layer6_ffn_down:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer7_conv_in_proj:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer7_conv_in_proj:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        3072
+      ],
+      "len": 24576
+    },
+    {
+      "name": "layer7_conv_out_proj:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer7_conv_out_proj:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer7_ffn_up:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer7_ffn_up:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        4608
+      ],
+      "len": 36864
+    },
+    {
+      "name": "layer7_ffn_gate:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer7_ffn_gate:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        4608
+      ],
+      "len": 36864
+    },
+    {
+      "name": "layer7_ffn_down:loraA",
+      "dim": [
+        1,
+        1,
+        4608,
+        8
+      ],
+      "len": 36864
+    },
+    {
+      "name": "layer7_ffn_down:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer8_wq:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer8_wq:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer8_wk:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer8_wk:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        512
+      ],
+      "len": 4096
+    },
+    {
+      "name": "layer8_wv:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer8_wv:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        512
+      ],
+      "len": 4096
+    },
+    {
+      "name": "layer8_attention_out:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer8_attention_out:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer8_ffn_up:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer8_ffn_up:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        4608
+      ],
+      "len": 36864
+    },
+    {
+      "name": "layer8_ffn_gate:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer8_ffn_gate:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        4608
+      ],
+      "len": 36864
+    },
+    {
+      "name": "layer8_ffn_down:loraA",
+      "dim": [
+        1,
+        1,
+        4608,
+        8
+      ],
+      "len": 36864
+    },
+    {
+      "name": "layer8_ffn_down:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer9_conv_in_proj:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer9_conv_in_proj:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        3072
+      ],
+      "len": 24576
+    },
+    {
+      "name": "layer9_conv_out_proj:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer9_conv_out_proj:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer9_ffn_up:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer9_ffn_up:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        4608
+      ],
+      "len": 36864
+    },
+    {
+      "name": "layer9_ffn_gate:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer9_ffn_gate:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        4608
+      ],
+      "len": 36864
+    },
+    {
+      "name": "layer9_ffn_down:loraA",
+      "dim": [
+        1,
+        1,
+        4608,
+        8
+      ],
+      "len": 36864
+    },
+    {
+      "name": "layer9_ffn_down:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer10_wq:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer10_wq:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer10_wk:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer10_wk:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        512
+      ],
+      "len": 4096
+    },
+    {
+      "name": "layer10_wv:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer10_wv:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        512
+      ],
+      "len": 4096
+    },
+    {
+      "name": "layer10_attention_out:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer10_attention_out:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer10_ffn_up:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer10_ffn_up:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        4608
+      ],
+      "len": 36864
+    },
+    {
+      "name": "layer10_ffn_gate:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer10_ffn_gate:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        4608
+      ],
+      "len": 36864
+    },
+    {
+      "name": "layer10_ffn_down:loraA",
+      "dim": [
+        1,
+        1,
+        4608,
+        8
+      ],
+      "len": 36864
+    },
+    {
+      "name": "layer10_ffn_down:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer11_conv_in_proj:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer11_conv_in_proj:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        3072
+      ],
+      "len": 24576
+    },
+    {
+      "name": "layer11_conv_out_proj:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer11_conv_out_proj:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer11_ffn_up:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer11_ffn_up:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        4608
+      ],
+      "len": 36864
+    },
+    {
+      "name": "layer11_ffn_gate:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer11_ffn_gate:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        4608
+      ],
+      "len": 36864
+    },
+    {
+      "name": "layer11_ffn_down:loraA",
+      "dim": [
+        1,
+        1,
+        4608,
+        8
+      ],
+      "len": 36864
+    },
+    {
+      "name": "layer11_ffn_down:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer12_wq:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer12_wq:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer12_wk:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer12_wk:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        512
+      ],
+      "len": 4096
+    },
+    {
+      "name": "layer12_wv:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer12_wv:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        512
+      ],
+      "len": 4096
+    },
+    {
+      "name": "layer12_attention_out:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer12_attention_out:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer12_ffn_up:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer12_ffn_up:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        4608
+      ],
+      "len": 36864
+    },
+    {
+      "name": "layer12_ffn_gate:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer12_ffn_gate:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        4608
+      ],
+      "len": 36864
+    },
+    {
+      "name": "layer12_ffn_down:loraA",
+      "dim": [
+        1,
+        1,
+        4608,
+        8
+      ],
+      "len": 36864
+    },
+    {
+      "name": "layer12_ffn_down:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer13_conv_in_proj:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer13_conv_in_proj:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        3072
+      ],
+      "len": 24576
+    },
+    {
+      "name": "layer13_conv_out_proj:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer13_conv_out_proj:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer13_ffn_up:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer13_ffn_up:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        4608
+      ],
+      "len": 36864
+    },
+    {
+      "name": "layer13_ffn_gate:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer13_ffn_gate:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        4608
+      ],
+      "len": 36864
+    },
+    {
+      "name": "layer13_ffn_down:loraA",
+      "dim": [
+        1,
+        1,
+        4608,
+        8
+      ],
+      "len": 36864
+    },
+    {
+      "name": "layer13_ffn_down:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer14_wq:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer14_wq:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer14_wk:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer14_wk:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        512
+      ],
+      "len": 4096
+    },
+    {
+      "name": "layer14_wv:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer14_wv:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        512
+      ],
+      "len": 4096
+    },
+    {
+      "name": "layer14_attention_out:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer14_attention_out:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer14_ffn_up:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer14_ffn_up:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        4608
+      ],
+      "len": 36864
+    },
+    {
+      "name": "layer14_ffn_gate:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer14_ffn_gate:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        4608
+      ],
+      "len": 36864
+    },
+    {
+      "name": "layer14_ffn_down:loraA",
+      "dim": [
+        1,
+        1,
+        4608,
+        8
+      ],
+      "len": 36864
+    },
+    {
+      "name": "layer14_ffn_down:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer15_conv_in_proj:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer15_conv_in_proj:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        3072
+      ],
+      "len": 24576
+    },
+    {
+      "name": "layer15_conv_out_proj:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer15_conv_out_proj:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer15_ffn_up:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer15_ffn_up:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        4608
+      ],
+      "len": 36864
+    },
+    {
+      "name": "layer15_ffn_gate:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer15_ffn_gate:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        4608
+      ],
+      "len": 36864
+    },
+    {
+      "name": "layer15_ffn_down:loraA",
+      "dim": [
+        1,
+        1,
+        4608,
+        8
+      ],
+      "len": 36864
+    },
+    {
+      "name": "layer15_ffn_down:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    }
+  ],
+  "bytes": 11993088,
+  "sha256": "9f3a96d5088a68809fa4f48cc5867b5c2619f9affb45a54dfe4bf9f377839014",
+  "trained_at": "2026-12-07T07:00:39+00:00",
+  "complete": true
+}

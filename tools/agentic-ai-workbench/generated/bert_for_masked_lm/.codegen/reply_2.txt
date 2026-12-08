@@ -1,0 +1,366 @@
+<<<FILE: bert_for_masked_lm_workbench_causallm.h>>>
+// SPDX-License-Identifier: Apache-2.0
+/**
+ * @file   bert_for_masked_lm_workbench_causallm.h
+ * @brief  BertForMaskedLM (bert-base-uncased) model for nntrainer CausalLM.
+ * @note   Post-LN encoder with bidirectional attention, GELU FFN and a tied
+ *         MLM head (dense -> gelu -> norm -> tied decoder).
+ *         The catalogue has no LayerNorm layer, so rms_norm (gamma only) is
+ *         used for every BERT LayerNorm. Absolute position / token-type
+ *         embeddings and the decoder bias are not built.
+ */
+
+#ifndef __BERT_FOR_MASKED_LM_WORKBENCH_CAUSAL_LM_H__
+#define __BERT_FOR_MASKED_LM_WORKBENCH_CAUSAL_LM_H__
+
+#include <causal_lm.h>
+
+namespace causallm {
+
+/**
+ * @brief BertForMaskedLMWorkbenchTransformer class
+ */
+class BertForMaskedLMWorkbenchTransformer : virtual public Transformer {
+
+public:
+  static constexpr const char *architectures =
+    "BertForMaskedLMWorkbenchTransformer";
+
+  BertForMaskedLMWorkbenchTransformer(json &cfg, json &generation_cfg,
+                                      json &nntr_cfg);
+
+  virtual ~BertForMaskedLMWorkbenchTransformer() = default;
+
+protected:
+  std::pair<Tensor, Tensor> constructModel() override;
+
+  Tensor createTransformerDecoderBlock(const int layer_id,
+                                       Tensor input) override;
+
+  Tensor createAttention(const int layer_id, int seq_len, int n_heads,
+                         int head_dim, Tensor query, Tensor key,
+                         Tensor value) override;
+
+  Tensor createMlp(const int layer_id, int dim, int hidden_dim,
+                   Tensor input) override;
+
+  float LAYER_NORM_EPS = 1e-12f; /**< cfg.layer_norm_eps */
+};
+
+/**
+ * @brief BertForMaskedLMWorkbenchCausalLM class
+ */
+class BertForMaskedLMWorkbenchCausalLM
+  : public CausalLM,
+    public BertForMaskedLMWorkbenchTransformer {
+
+public:
+  static constexpr const char *architectures =
+    "BertForMaskedLMWorkbenchCausalLM";
+
+  BertForMaskedLMWorkbenchCausalLM(json &cfg, json &generation_cfg,
+                                   json &nntr_cfg);
+
+  virtual ~BertForMaskedLMWorkbenchCausalLM() = default;
+
+protected:
+  std::pair<Tensor, Tensor> constructModel() override;
+};
+
+} // namespace causallm
+
+#endif /* __BERT_FOR_MASKED_LM_WORKBENCH_CAUSAL_LM_H__ */
+<<<END FILE>>>
+<<<FILE: bert_for_masked_lm_workbench_causallm.cpp>>>
+// SPDX-License-Identifier: Apache-2.0
+/**
+ * @file   bert_for_masked_lm_workbench_causallm.cpp
+ * @brief  BertForMaskedLM (bert-base-uncased) model for nntrainer CausalLM.
+ */
+#include "bert_for_masked_lm_workbench_causallm.h"
+
+#include <string>
+
+namespace causallm {
+
+BertForMaskedLMWorkbenchTransformer::BertForMaskedLMWorkbenchTransformer(
+  json &cfg, json &generation_cfg, json &nntr_cfg) :
+  Transformer(cfg, generation_cfg, nntr_cfg) {
+  LAYER_NORM_EPS = cfg.value("layer_norm_eps", 1e-12f);
+  IS_CAUSAL = false;
+  TIE_WORD_EMBEDDINGS = true;
+}
+
+std::pair<Tensor, Tensor>
+BertForMaskedLMWorkbenchTransformer::constructModel() {
+  const std::string eps = std::to_string(LAYER_NORM_EPS);
+
+  Tensor x =
+    Tensor({1, 1, 1, static_cast<unsigned int>(INIT_SEQ_LEN)}, "input0");
+
+  // word embeddings (shared with the MLM decoder)
+  LayerHandle embedding(createLayer(
+    "tie_word_embeddings",
+    {withKey("name", "embedding0"), withKey("in_dim", NUM_VOCAB),
+     withKey("out_dim", DIM), withKey("weight_dtype", EMBEDDING_DTYPE),
+     withKey("scale", std::to_string(EMBEDDING_SCALE))}));
+  Tensor h = embedding(x);
+
+  // embeddings norm
+  LayerHandle emb_norm(
+    createLayer("rms_norm", {withKey("name", "embedding_norm"),
+                             withKey("epsilon", eps),
+                             withKey("packed", "false")}));
+  h = emb_norm(h);
+
+  for (int i = 0; i < NUM_LAYERS; ++i) {
+    h = createTransformerDecoderBlock(i, h);
+  }
+
+  // MLM head transform: dense -> gelu -> norm
+  LayerHandle head_dense(createLayer(
+    "fully_connected",
+    {withKey("name", "output_norm_dense"), withKey("unit", DIM),
+     withKey("disable_bias", "false")}));
+  h = head_dense(h);
+
+  LayerHandle head_act(createLayer(
+    "activation",
+    {withKey("name", "output_norm_act"), withKey("activation", "gelu")}));
+  h = head_act(h);
+
+  LayerHandle out_norm(
+    createLayer("rms_norm", {withKey("name", "output_norm"),
+                             withKey("epsilon", eps),
+                             withKey("packed", "false")}));
+  h = out_norm(h);
+
+  // tied decoder
+  LayerHandle lmhead(createLayer(
+    "tie_word_embeddings",
+    {withKey("name", "output_of_causallm"), withKey("unit", NUM_VOCAB),
+     withKey("disable_bias", "true"), withKey("weight_dtype", EMBEDDING_DTYPE),
+     withKey("shared_from", "embedding0")}));
+  Tensor y = lmhead(h);
+
+  return {x, y};
+}
+
+Tensor BertForMaskedLMWorkbenchTransformer::createTransformerDecoderBlock(
+  const int layer_id, Tensor input) {
+  const std::string prefix = "layer" + std::to_string(layer_id) + "_";
+  const std::string eps = std::to_string(LAYER_NORM_EPS);
+
+  // self attention + residual + post-norm
+  Tensor attn = createAttention(layer_id, INIT_SEQ_LEN, NUM_HEADS, HEAD_DIM,
+                                input, input, input);
+
+  LayerHandle add1(
+    createLayer("addition", {withKey("name", prefix + "decoder_add")}));
+  Tensor h = add1({input, attn});
+
+  LayerHandle attn_norm(
+    createLayer("rms_norm", {withKey("name", prefix + "attention_norm"),
+                             withKey("epsilon", eps),
+                             withKey("packed", "false")}));
+  h = attn_norm(h);
+
+  // FFN + residual + post-norm
+  Tensor ffn = createMlp(layer_id, DIM, INTERMEDIATE_SIZE, h);
+
+  LayerHandle add2(
+    createLayer("addition", {withKey("name", prefix + "decoder_output")}));
+  Tensor out = add2({h, ffn});
+
+  LayerHandle ffn_norm(
+    createLayer("rms_norm", {withKey("name", prefix + "ffn_norm"),
+                             withKey("epsilon", eps),
+                             withKey("packed", "false")}));
+  return ffn_norm(out);
+}
+
+Tensor BertForMaskedLMWorkbenchTransformer::createAttention(
+  const int layer_id, int seq_len, int n_heads, int head_dim, Tensor query,
+  Tensor key, Tensor value) {
+  const std::string prefix = "layer" + std::to_string(layer_id) + "_";
+
+  LayerHandle wq(createLayer(
+    "fully_connected",
+    {withKey("name", prefix + "wq"), withKey("unit", head_dim * n_heads),
+     withKey("disable_bias", "false"), withKey("weight_initializer", "ones")}));
+  Tensor q = wq(query);
+
+  LayerHandle wk(createLayer(
+    "fully_connected",
+    {withKey("name", prefix + "wk"),
+     withKey("unit", head_dim * n_heads / GQA_SIZE),
+     withKey("disable_bias", "false"), withKey("weight_initializer", "ones")}));
+  Tensor k = wk(key);
+
+  LayerHandle wv(createLayer(
+    "fully_connected",
+    {withKey("name", prefix + "wv"),
+     withKey("unit", head_dim * n_heads / GQA_SIZE),
+     withKey("disable_bias", "false"), withKey("weight_initializer", "ones")}));
+  Tensor v = wv(value);
+
+  auto [cache_k, cache_v] = createKVCachePlaceholders(layer_id, n_heads);
+
+  // BERT uses absolute position embeddings: no RoPE, bidirectional.
+  LayerHandle mha(createLayer(
+    "mha_core",
+    {withKey("name", prefix + "attention"), withKey("num_heads", n_heads),
+     withKey("num_heads_kv", n_heads / GQA_SIZE),
+     withKey("max_timestep", std::to_string(MAX_SEQ_LEN)),
+     withKey("rope_theta", ROPE_THETA), withKey("use_rope", "false"),
+     withKey("max_position_embeddings", MAX_POSITION_EMBEDDINGS),
+     withKey("max_new_tokens", std::to_string(NUM_TO_GENERATE)),
+     withKey("is_causal", "false")}));
+  Tensor a = mha({q, k, v, cache_k, cache_v});
+
+  LayerHandle wo(createLayer(
+    "fully_connected",
+    {withKey("name", prefix + "attention_out"), withKey("unit", DIM),
+     withKey("disable_bias", "false"), withKey("weight_initializer", "ones")}));
+  return wo(a);
+}
+
+Tensor BertForMaskedLMWorkbenchTransformer::createMlp(const int layer_id,
+                                                      int dim, int hidden_dim,
+                                                      Tensor input) {
+  const std::string prefix = "layer" + std::to_string(layer_id) + "_";
+
+  LayerHandle ffn_up(createLayer(
+    "fully_connected",
+    {withKey("name", prefix + "ffn_up"), withKey("unit", hidden_dim),
+     withKey("disable_bias", "false"), withKey("weight_initializer", "ones")}));
+  Tensor h = ffn_up(input);
+
+  LayerHandle act(createLayer(
+    "activation",
+    {withKey("name", prefix + "ffn_act"), withKey("activation", "gelu")}));
+  h = act(h);
+
+  LayerHandle ffn_down(createLayer(
+    "fully_connected",
+    {withKey("name", prefix + "ffn_down"), withKey("unit", dim),
+     withKey("disable_bias", "false"), withKey("weight_initializer", "ones")}));
+  return ffn_down(h);
+}
+
+BertForMaskedLMWorkbenchCausalLM::BertForMaskedLMWorkbenchCausalLM(
+  json &cfg, json &generation_cfg, json &nntr_cfg) :
+  Transformer(cfg, generation_cfg, nntr_cfg, ModelType::CAUSALLM),
+  CausalLM(cfg, generation_cfg, nntr_cfg),
+  BertForMaskedLMWorkbenchTransformer(cfg, generation_cfg, nntr_cfg) {}
+
+std::pair<Tensor, Tensor> BertForMaskedLMWorkbenchCausalLM::constructModel() {
+  // The Bert graph already contains the (tied) LM head.
+  return BertForMaskedLMWorkbenchTransformer::constructModel();
+}
+
+} // namespace causallm
+<<<END FILE>>>
+<<<FILE: weight_converter.py>>>
+# SPDX-License-Identifier: Apache-2.0
+## @file weight_converter.py
+## @brief Convert HF BertForMaskedLM safetensors into nntrainer .bin.
+##
+## Order: word embeddings; embeddings norm (gamma);
+## per layer: wq, wk, wv, attention_out (weight^T, bias), attention norm,
+## ffn_up, ffn_down, output norm; head transform dense, head norm.
+## Norms are rms_norm layers (gamma only); LayerNorm beta is not written.
+## The decoder is tied to the word embeddings and is not written.
+##
+## Tensors that the graph does not contain and that are therefore
+## intentionally skipped (see SKIPPED below):
+##   bert.embeddings.position_embeddings.weight
+##   bert.embeddings.token_type_embeddings.weight
+##   cls.seq_relationship.weight / cls.seq_relationship.bias
+##   bert.pooler.*, cls.predictions.bias
+##
+## Usage: python3 weight_converter.py --model_path <dir> --output_name out.bin
+
+import argparse
+import json
+import os
+
+import numpy as np
+import torch
+from safetensors.torch import load_file
+
+SKIPPED = [
+    "bert.embeddings.position_embeddings.weight",
+    "bert.embeddings.token_type_embeddings.weight",
+    "cls.seq_relationship.weight",
+    "cls.seq_relationship.bias",
+    "bert.pooler.dense.weight",
+    "bert.pooler.dense.bias",
+    "cls.predictions.bias",
+]
+
+
+def load_state(model_path):
+    st = os.path.join(model_path, "model.safetensors")
+    if os.path.exists(st):
+        return load_file(st)
+    return torch.load(os.path.join(model_path, "pytorch_model.bin"),
+                      map_location="cpu")
+
+
+def get(params, name):
+    if name in params:
+        return params[name]
+    alt = name.replace(".gamma", ".weight").replace(".beta", ".bias")
+    if alt in params:
+        return params[alt]
+    raise KeyError(name)
+
+
+def save_tensor(f, t, transpose=False):
+    t = t.detach().to(torch.float32).cpu()
+    if transpose:
+        t = t.t()
+    f.write(np.ascontiguousarray(t.numpy(), dtype="float32").tobytes())
+
+
+def save_norm(f, params, prefix):
+    # rms_norm has only a gamma weight
+    save_tensor(f, get(params, prefix + ".gamma"))
+
+
+def save_fc(f, params, prefix):
+    save_tensor(f, params[prefix + ".weight"], transpose=True)
+    save_tensor(f, params[prefix + ".bias"])
+
+
+def convert(params, num_layers, f):
+    save_tensor(f, params["bert.embeddings.word_embeddings.weight"])
+    save_norm(f, params, "bert.embeddings.LayerNorm")
+    for i in range(num_layers):
+        p = f"bert.encoder.layer.{i}."
+        save_fc(f, params, p + "attention.self.query")
+        save_fc(f, params, p + "attention.self.key")
+        save_fc(f, params, p + "attention.self.value")
+        save_fc(f, params, p + "attention.output.dense")
+        save_norm(f, params, p + "attention.output.LayerNorm")
+        save_fc(f, params, p + "intermediate.dense")
+        save_fc(f, params, p + "output.dense")
+        save_norm(f, params, p + "output.LayerNorm")
+    save_fc(f, params, "cls.predictions.transform.dense")
+    save_norm(f, params, "cls.predictions.transform.LayerNorm")
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--model_path", default="./")
+    ap.add_argument("--output_name", default="./nntr_bert_fp32.bin")
+    args = ap.parse_args()
+
+    with open(os.path.join(args.model_path, "config.json")) as cf:
+        cfg = json.load(cf)
+    params = load_state(args.model_path)
+    with open(args.output_name, "wb") as out:
+        convert(params, cfg["num_hidden_layers"], out)
+    print("saved", args.output_name, "(skipped:", ", ".join(SKIPPED), ")")
+<<<END FILE>>>

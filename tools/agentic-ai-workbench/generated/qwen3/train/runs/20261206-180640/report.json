@@ -1,0 +1,351 @@
+{
+  "id": "20261206-180640",
+  "at": "2026-12-06T18:06:41+00:00",
+  "target": "pc",
+  "device": "this PC (Intel64 Family 6 Model 183 Stepping 1, GenuineIntel, 24 logical CPUs) in Docker",
+  "image": "nntr-workbench-run:qwen3-train-3aa178911384",
+  "cpus": null,
+  "memory": null,
+  "ok": true,
+  "error": "",
+  "exit_code": 0,
+  "config": {
+    "epochs": 1,
+    "lr": 0.0003,
+    "rank": 8,
+    "alpha": 16,
+    "seq_len": 64,
+    "batch_size": 1,
+    "seed": 42,
+    "clip_grad": 0.0,
+    "adam_eps": 0.0,
+    "lr_decay_steps": 0,
+    "targets": [
+      "ffn_down",
+      "ffn_gate",
+      "ffn_up",
+      "wk",
+      "wo",
+      "wq",
+      "wv"
+    ],
+    "loss": "full_sequence",
+    "max_steps": 50,
+    "valid_fraction": 0.1,
+    "resume": ""
+  },
+  "data": {
+    "source": "C:/Users/Prachi Thakur/Downloads/nntrainer/README.md",
+    "records": 68,
+    "tokens": 3941,
+    "seq_len": 64,
+    "full_seq_loss": true,
+    "vocab_size": 151936,
+    "eos_id": 151645,
+    "windows": 62,
+    "train": {
+      "file": "train.tokens",
+      "count": 50,
+      "trained_tokens": 3200
+    },
+    "valid": {
+      "file": "valid.tokens",
+      "count": 6,
+      "trained_tokens": 384
+    }
+  },
+  "weights": "C:\\Users\\Prachi Thakur\\Downloads\\nntrainer\\tools\\agentic-ai-workbench\\generated\\qwen3\\run\\model\\nntr_qwen3_fp32.bin",
+  "memory_estimate_bytes": 6413059072,
+  "memory_limit_bytes": 8169410560,
+  "epochs": [
+    {
+      "epoch": 1,
+      "train_loss": 2.90651274,
+      "steps": 50,
+      "valid_loss": 2.65234256,
+      "valid_steps": 6,
+      "valid_tokens": 384,
+      "valid_nll": 2.65234235,
+      "valid_top1": 0.5234375,
+      "valid_top5": 0.666666667,
+      "epoch_ms": 186336.189,
+      "total_ms": 186336.191,
+      "rss_kb": 2834964
+    }
+  ],
+  "steps": [
+    [
+      1,
+      1,
+      2.60146
+    ],
+    [
+      1,
+      2,
+      3.7738
+    ],
+    [
+      1,
+      3,
+      1.69015
+    ],
+    [
+      1,
+      4,
+      4.48938
+    ],
+    [
+      1,
+      5,
+      4.15017
+    ],
+    [
+      1,
+      6,
+      2.45337
+    ],
+    [
+      1,
+      7,
+      2.50223
+    ],
+    [
+      1,
+      8,
+      2.00645
+    ],
+    [
+      1,
+      9,
+      4.66023
+    ],
+    [
+      1,
+      10,
+      3.47744
+    ],
+    [
+      1,
+      11,
+      3.1893
+    ],
+    [
+      1,
+      12,
+      3.19173
+    ],
+    [
+      1,
+      13,
+      3.95679
+    ],
+    [
+      1,
+      14,
+      2.89051
+    ],
+    [
+      1,
+      15,
+      3.24243
+    ],
+    [
+      1,
+      16,
+      1.03014
+    ],
+    [
+      1,
+      17,
+      2.71949
+    ],
+    [
+      1,
+      18,
+      4.09674
+    ],
+    [
+      1,
+      19,
+      3.31274
+    ],
+    [
+      1,
+      20,
+      3.69568
+    ],
+    [
+      1,
+      21,
+      2.2756
+    ],
+    [
+      1,
+      22,
+      2.79303
+    ],
+    [
+      1,
+      23,
+      3.34864
+    ],
+    [
+      1,
+      24,
+      3.03404
+    ],
+    [
+      1,
+      25,
+      2.99984
+    ],
+    [
+      1,
+      26,
+      0.894173
+    ],
+    [
+      1,
+      27,
+      2.79657
+    ],
+    [
+      1,
+      28,
+      2.78326
+    ],
+    [
+      1,
+      29,
+      1.50727
+    ],
+    [
+      1,
+      30,
+      2.41546
+    ],
+    [
+      1,
+      31,
+      3.45407
+    ],
+    [
+      1,
+      32,
+      3.83731
+    ],
+    [
+      1,
+      33,
+      2.02136
+    ],
+    [
+      1,
+      34,
+      4.37866
+    ],
+    [
+      1,
+      35,
+      3.63409
+    ],
+    [
+      1,
+      36,
+      0.768172
+    ],
+    [
+      1,
+      37,
+      1.99915
+    ],
+    [
+      1,
+      38,
+      3.71446
+    ],
+    [
+      1,
+      39,
+      3.27252
+    ],
+    [
+      1,
+      40,
+      3.91977
+    ],
+    [
+      1,
+      41,
+      2.21641
+    ],
+    [
+      1,
+      42,
+      1.17199
+    ],
+    [
+      1,
+      43,
+      2.11532
+    ],
+    [
+      1,
+      44,
+      1.69238
+    ],
+    [
+      1,
+      45,
+      2.40376
+    ],
+    [
+      1,
+      46,
+      3.28636
+    ],
+    [
+      1,
+      47,
+      3.11394
+    ],
+    [
+      1,
+      48,
+      3.55688
+    ],
+    [
+      1,
+      49,
+      2.09553
+    ],
+    [
+      1,
+      50,
+      4.69539
+    ]
+  ],
+  "summary": {
+    "steps": 50,
+    "first_loss": 2.60146,
+    "last_loss": 4.69539,
+    "min_loss": 0.768172,
+    "nan_step": null,
+    "train_ms": 186381.544,
+    "ms_per_step": 3727.6,
+    "tokens_per_s": 17.2,
+    "peak_rss_kb": 4823544,
+    "load_ms": 21209.7917
+  },
+  "adapter": {
+    "path": "C:\\Users\\Prachi Thakur\\Downloads\\nntrainer\\tools\\agentic-ai-workbench\\generated\\qwen3\\train\\runs\\20261206-180640\\lora_adapter.bin",
+    "json": "C:\\Users\\Prachi Thakur\\Downloads\\nntrainer\\tools\\agentic-ai-workbench\\generated\\qwen3\\train\\runs\\20261206-180640\\lora_adapter.json",
+    "bytes": 20185088,
+    "sha256": "e15cc8d01e23f9663232947c62a415d4120d6d9f88de153ccecfdfbec0016f2e",
+    "complete": true
+  },
+  "layout_tensors": 392,
+  "files_hash": "2a2ab2e92e5b4626",
+  "log": "C:\\Users\\Prachi Thakur\\Downloads\\nntrainer\\tools\\agentic-ai-workbench\\generated\\qwen3\\train\\runs\\20261206-180640\\output.log",
+  "per_layer": false
+}

@@ -1,0 +1,1253 @@
+{
+  "report": {
+    "model": "bert-base-uncased",
+    "architectures": [
+      "BertForMaskedLM"
+    ],
+    "model_type": "bert",
+    "source": "Hub safetensors headers",
+    "tensors_known": true,
+    "shapes_known": true,
+    "features": [
+      {
+        "id": "embedding",
+        "label": "Token embedding",
+        "hooks": [
+          "constructModel"
+        ],
+        "ticked": false,
+        "evidence": [
+          "no tensor embed_tokens.weight"
+        ],
+        "uncertain": false,
+        "source": "builtin",
+        "from_models": [
+          "base"
+        ],
+        "level": "feature",
+        "model_entry": "",
+        "note": "",
+        "claimed_tensors": [],
+        "claimed_config": []
+      },
+      {
+        "id": "decoder_stack",
+        "label": "Stack of causal decoder layers",
+        "hooks": [
+          "constructModel"
+        ],
+        "ticked": false,
+        "evidence": [
+          "no tensor layers.*.**"
+        ],
+        "uncertain": false,
+        "source": "builtin",
+        "from_models": [
+          "base"
+        ],
+        "level": "feature",
+        "model_entry": "",
+        "note": "",
+        "claimed_tensors": [],
+        "claimed_config": []
+      },
+      {
+        "id": "final_norm_rms",
+        "label": "Final RMSNorm",
+        "hooks": [
+          "constructModel"
+        ],
+        "ticked": false,
+        "evidence": [
+          "no tensor norm.weight"
+        ],
+        "uncertain": false,
+        "source": "builtin",
+        "from_models": [
+          "base"
+        ],
+        "level": "feature",
+        "model_entry": "",
+        "note": "",
+        "claimed_tensors": [],
+        "claimed_config": []
+      },
+      {
+        "id": "lm_head_tied",
+        "label": "LM head tied to the embedding",
+        "hooks": [
+          "constructModel"
+        ],
+        "ticked": true,
+        "evidence": [
+          "@tie_word_embeddings = true (eq true)"
+        ],
+        "uncertain": false,
+        "source": "builtin",
+        "from_models": [
+          "base"
+        ],
+        "level": "feature",
+        "model_entry": "",
+        "note": "nntrainer reuses embedding0's weight (tie_word_embeddings layer); a stored lm_head.weight is ignored.",
+        "claimed_tensors": [],
+        "claimed_config": []
+      },
+      {
+        "id": "lm_head_untied",
+        "label": "Separate LM head",
+        "hooks": [
+          "constructModel"
+        ],
+        "ticked": false,
+        "evidence": [
+          "@tie_word_embeddings = true (eq false)",
+          "no tensor lm_head.weight"
+        ],
+        "uncertain": false,
+        "source": "builtin",
+        "from_models": [
+          "base"
+        ],
+        "level": "feature",
+        "model_entry": "",
+        "note": "",
+        "claimed_tensors": [],
+        "claimed_config": []
+      },
+      {
+        "id": "block_pre_norm",
+        "label": "Pre-norm block (norm before attention and before MLP)",
+        "hooks": [
+          "createTransformerDecoderBlock"
+        ],
+        "ticked": false,
+        "evidence": [
+          "no tensor layers.*.input_layernorm.weight",
+          "no tensor layers.*.post_attention_layernorm.weight"
+        ],
+        "uncertain": false,
+        "source": "builtin",
+        "from_models": [
+          "base"
+        ],
+        "level": "feature",
+        "model_entry": "",
+        "note": "In this layout HF's post_attention_layernorm is the norm before the MLP.",
+        "claimed_tensors": [],
+        "claimed_config": []
+      },
+      {
+        "id": "block_sandwich_norm",
+        "label": "Norms before and after both attention and MLP",
+        "hooks": [
+          "createTransformerDecoderBlock"
+        ],
+        "ticked": false,
+        "evidence": [
+          "no tensor layers.*.input_layernorm.weight",
+          "no tensor layers.*.post_attention_layernorm.weight",
+          "no tensor layers.*.pre_feedforward_layernorm.weight",
+          "no tensor layers.*.post_feedforward_layernorm.weight"
+        ],
+        "uncertain": false,
+        "source": "builtin",
+        "from_models": [
+          "gemma3"
+        ],
+        "level": "feature",
+        "model_entry": "",
+        "note": "",
+        "claimed_tensors": [],
+        "claimed_config": []
+      },
+      {
+        "id": "attn_gqa_rope",
+        "label": "Multi-head / grouped-query attention with separate Q, K, V, O",
+        "hooks": [
+          "createAttention"
+        ],
+        "ticked": false,
+        "evidence": [
+          "no tensor layers.*.self_attn.q_proj.weight",
+          "no tensor layers.*.self_attn.k_proj.weight",
+          "no tensor layers.*.self_attn.v_proj.weight",
+          "no tensor layers.*.self_attn.o_proj.weight"
+        ],
+        "uncertain": false,
+        "source": "builtin",
+        "from_models": [
+          "base"
+        ],
+        "level": "feature",
+        "model_entry": "",
+        "note": "",
+        "claimed_tensors": [],
+        "claimed_config": []
+      },
+      {
+        "id": "rope_default",
+        "label": "Standard RoPE (no scaling)",
+        "hooks": [
+          "createAttention"
+        ],
+        "ticked": true,
+        "evidence": [
+          "@rope_types = [\"default\"] (all_in [\"default\"])",
+          "partial_rotary_factor = absent (in [null, 1, 1.0])"
+        ],
+        "uncertain": false,
+        "source": "builtin",
+        "from_models": [
+          "base"
+        ],
+        "level": "feature",
+        "model_entry": "",
+        "note": "",
+        "claimed_tensors": [],
+        "claimed_config": []
+      },
+      {
+        "id": "rope_yarn",
+        "label": "YaRN-scaled RoPE (GPT-OSS parameters)",
+        "hooks": [
+          "createAttention",
+          "setupParameters"
+        ],
+        "ticked": false,
+        "evidence": [
+          "@rope_types = [\"default\"] (all_in [\"yarn\"])",
+          "@rope.original_max_position_embeddings = absent (eq 4096)"
+        ],
+        "uncertain": false,
+        "source": "builtin",
+        "from_models": [
+          "gpt_oss"
+        ],
+        "level": "feature",
+        "model_entry": "",
+        "note": "GPT-OSS passes rope_scaling_max_position_embeddings=4096 and mha_core fixes beta_fast=32, beta_slow=1; only the factor is read from config.",
+        "claimed_tensors": [],
+        "claimed_config": []
+      },
+      {
+        "id": "qkv_bias",
+        "label": "Bias on Q, K and V projections",
+        "hooks": [
+          "createAttention"
+        ],
+        "ticked": false,
+        "evidence": [
+          "no tensor layers.*.self_attn.q_proj.bias",
+          "no tensor layers.*.self_attn.k_proj.bias",
+          "no tensor layers.*.self_attn.v_proj.bias"
+        ],
+        "uncertain": false,
+        "source": "builtin",
+        "from_models": [
+          "qwen2",
+          "gpt_oss"
+        ],
+        "level": "feature",
+        "model_entry": "",
+        "note": "",
+        "claimed_tensors": [],
+        "claimed_config": []
+      },
+      {
+        "id": "o_proj_bias",
+        "label": "Bias on the output projection",
+        "hooks": [
+          "createAttention"
+        ],
+        "ticked": false,
+        "evidence": [
+          "no tensor layers.*.self_attn.o_proj.bias"
+        ],
+        "uncertain": false,
+        "source": "builtin",
+        "from_models": [
+          "gpt_oss"
+        ],
+        "level": "feature",
+        "model_entry": "",
+        "note": "",
+        "claimed_tensors": [],
+        "claimed_config": []
+      },
+      {
+        "id": "qk_norm_per_head",
+        "label": "RMSNorm on Q and K, per head",
+        "hooks": [
+          "createAttention",
+          "registerCustomLayers"
+        ],
+        "ticked": false,
+        "evidence": [
+          "no tensor layers.*.self_attn.q_norm.weight",
+          "no tensor layers.*.self_attn.k_norm.weight"
+        ],
+        "uncertain": false,
+        "source": "builtin",
+        "from_models": [
+          "qwen3",
+          "gemma3"
+        ],
+        "level": "feature",
+        "model_entry": "",
+        "note": "Uses reshaped_rms_norm over head_dim. A Q/K norm over the full projection width does not tick.",
+        "claimed_tensors": [],
+        "claimed_config": []
+      },
+      {
+        "id": "attention_sinks",
+        "label": "Attention sinks",
+        "hooks": [
+          "createAttention"
+        ],
+        "ticked": false,
+        "evidence": [
+          "no tensor layers.*.self_attn.sinks"
+        ],
+        "uncertain": false,
+        "source": "builtin",
+        "from_models": [
+          "gpt_oss"
+        ],
+        "level": "feature",
+        "model_entry": "",
+        "note": "",
+        "claimed_tensors": [],
+        "claimed_config": []
+      },
+      {
+        "id": "attn_logit_softcapping",
+        "label": "Attention logit soft-capping",
+        "hooks": [
+          "createAttention",
+          "setupParameters"
+        ],
+        "ticked": false,
+        "evidence": [
+          "attn_logit_softcapping = absent (not_null null)"
+        ],
+        "uncertain": false,
+        "source": "builtin",
+        "from_models": [
+          "gemma3"
+        ],
+        "level": "feature",
+        "model_entry": "",
+        "note": "mha_core implements it and Gemma3's attention passes it, but the value is only read in Gemma3Transformer::setupParameters, which never runs (constructors dispatch to the base setupParameters). No captured hook handles a non-null value, so this needs new code.",
+        "claimed_tensors": [],
+        "claimed_config": []
+      },
+      {
+        "id": "query_scale_standard",
+        "label": "Query scaled by 1/sqrt(head_dim)",
+        "hooks": [],
+        "ticked": false,
+        "evidence": [
+          "query_pre_attn_scalar = absent (eq 64)"
+        ],
+        "uncertain": false,
+        "source": "builtin",
+        "from_models": [
+          "base"
+        ],
+        "level": "feature",
+        "model_entry": "",
+        "note": "mha_core always scales by head_dim; a different query_pre_attn_scalar does not tick.",
+        "claimed_tensors": [],
+        "claimed_config": []
+      },
+      {
+        "id": "sliding_window_off",
+        "label": "No sliding window",
+        "hooks": [],
+        "ticked": true,
+        "evidence": [
+          "sliding_window = absent (null_or_absent null)",
+          "sliding_window_pattern = absent (null_or_absent null)",
+          "@layer_kinds = [] (all_in [\"full_attention\"])"
+        ],
+        "uncertain": false,
+        "source": "builtin",
+        "from_models": [
+          "base"
+        ],
+        "level": "feature",
+        "model_entry": "",
+        "note": "If sliding_window is set but disabled, the hand-written attention still passes it to mha_core; that only matters past sliding_window tokens.",
+        "claimed_tensors": [],
+        "claimed_config": []
+      },
+      {
+        "id": "sliding_window_uniform",
+        "label": "Same sliding window on every layer",
+        "hooks": [
+          "createAttention"
+        ],
+        "ticked": false,
+        "evidence": [
+          "sliding_window = absent (not_null null)"
+        ],
+        "uncertain": false,
+        "source": "builtin",
+        "from_models": [
+          "qwen2",
+          "qwen3"
+        ],
+        "level": "feature",
+        "model_entry": "",
+        "note": "",
+        "claimed_tensors": [],
+        "claimed_config": []
+      },
+      {
+        "id": "sliding_window_pattern",
+        "label": "Sliding window on all but every N-th layer",
+        "hooks": [
+          "createAttention"
+        ],
+        "ticked": false,
+        "evidence": [
+          "sliding_window = absent (not_null null)",
+          "sliding_window_pattern = absent (not_null null)"
+        ],
+        "uncertain": false,
+        "source": "builtin",
+        "from_models": [
+          "base",
+          "gemma3"
+        ],
+        "level": "feature",
+        "model_entry": "",
+        "note": "",
+        "claimed_tensors": [],
+        "claimed_config": []
+      },
+      {
+        "id": "sliding_window_layer_types",
+        "label": "Per-layer sliding / full attention (layer_types)",
+        "hooks": [
+          "createAttention",
+          "setupParameters"
+        ],
+        "ticked": false,
+        "evidence": [
+          "@layer_kinds = [] (contains \"sliding_attention\")",
+          "sliding_window = absent (not_null null)"
+        ],
+        "uncertain": false,
+        "source": "builtin",
+        "from_models": [
+          "gemma3",
+          "gpt_oss"
+        ],
+        "level": "feature",
+        "model_entry": "",
+        "note": "",
+        "claimed_tensors": [],
+        "claimed_config": []
+      },
+      {
+        "id": "local_rope_theta_10000",
+        "label": "Sliding layers use RoPE theta 10000 (Gemma3)",
+        "hooks": [
+          "createAttention"
+        ],
+        "ticked": false,
+        "evidence": [
+          "none of: model_type = \"bert\" (in [\"gemma3\", \"gemma3_text\"]); rope_local_base_freq = absent"
+        ],
+        "uncertain": false,
+        "source": "builtin",
+        "from_models": [
+          "gemma3"
+        ],
+        "level": "feature",
+        "model_entry": "",
+        "note": "Gemma3Transformer::createAttention hard-codes 10000 for sliding layers.",
+        "claimed_tensors": [],
+        "claimed_config": []
+      },
+      {
+        "id": "mlp_gated_silu",
+        "label": "Gated MLP with SiLU (SwiGLU)",
+        "hooks": [
+          "createMlp"
+        ],
+        "ticked": false,
+        "evidence": [
+          "no tensor layers.*.mlp.gate_proj.weight",
+          "no tensor layers.*.mlp.up_proj.weight",
+          "no tensor layers.*.mlp.down_proj.weight",
+          "hidden_act = \"gelu\" (in [null, \"silu\", \"swish\"])"
+        ],
+        "uncertain": false,
+        "source": "builtin",
+        "from_models": [
+          "base"
+        ],
+        "level": "feature",
+        "model_entry": "",
+        "note": "",
+        "claimed_tensors": [],
+        "claimed_config": []
+      },
+      {
+        "id": "mlp_gated_gelu_tanh",
+        "label": "Gated MLP with tanh-GELU (GeGLU)",
+        "hooks": [
+          "createMlp"
+        ],
+        "ticked": false,
+        "evidence": [
+          "no tensor layers.*.mlp.gate_proj.weight",
+          "no tensor layers.*.mlp.up_proj.weight",
+          "no tensor layers.*.mlp.down_proj.weight",
+          "none of: hidden_activation = absent (eq \"gelu_pytorch_tanh\"); hidden_activation = absent (null_or_absent null); hidden_act = \"gelu\" (eq \"gelu_pytorch_tanh\")"
+        ],
+        "uncertain": false,
+        "source": "builtin",
+        "from_models": [
+          "gemma3"
+        ],
+        "level": "feature",
+        "model_entry": "",
+        "note": "",
+        "claimed_tensors": [],
+        "claimed_config": []
+      },
+      {
+        "id": "moe_qwen",
+        "label": "Mixture of experts, softmax top-k router (Qwen3-MoE)",
+        "hooks": [
+          "createMlp",
+          "setupParameters",
+          "registerCustomLayers"
+        ],
+        "ticked": false,
+        "evidence": [
+          "no tensor layers.*.mlp.gate.weight",
+          "no tensor layers.*.mlp.experts.*.{gate,up,down}_proj.weight",
+          "num_experts = absent (gt 0)",
+          "norm_topk_prob = absent (eq true)",
+          "hidden_act = \"gelu\" (in [null, \"silu\", \"swish\"])"
+        ],
+        "uncertain": false,
+        "source": "builtin",
+        "from_models": [
+          "qwen3_moe"
+        ],
+        "level": "feature",
+        "model_entry": "",
+        "note": "qwen_moe re-normalises the top-k weights (norm_topk_prob=true); every layer must be MoE.",
+        "claimed_tensors": [],
+        "claimed_config": []
+      },
+      {
+        "id": "moe_gpt_oss",
+        "label": "Mixture of experts with router bias and fused gate/up (GPT-OSS)",
+        "hooks": [
+          "createMlp",
+          "setupParameters",
+          "registerCustomLayers"
+        ],
+        "ticked": false,
+        "evidence": [
+          "no tensor layers.*.mlp.router.weight",
+          "no tensor layers.*.mlp.experts.gate_up_proj{,_blocks}",
+          "no tensor layers.*.mlp.experts.down_proj{,_blocks}",
+          "num_local_experts = absent (gt 0)"
+        ],
+        "uncertain": false,
+        "source": "builtin",
+        "from_models": [
+          "gpt_oss"
+        ],
+        "level": "feature",
+        "model_entry": "",
+        "note": "Checkpoints store experts as MXFP4 (_blocks/_scales); the converter dequantises them.",
+        "claimed_tensors": [],
+        "claimed_config": []
+      },
+      {
+        "id": "embedding_scale_sqrt_hidden",
+        "label": "Embeddings scaled by sqrt(hidden_size)",
+        "hooks": [
+          "setupParameters"
+        ],
+        "ticked": false,
+        "evidence": [
+          "model_type = \"bert\" (in [\"gemma\", \"gemma2\", \"gemma3\", \"gemma3_text\"])"
+        ],
+        "uncertain": false,
+        "source": "builtin",
+        "from_models": [
+          "gemma3"
+        ],
+        "level": "feature",
+        "model_entry": "",
+        "note": "Gemma does this in its modelling code; no config key says so, so it is recognised by model_type.",
+        "claimed_tensors": [],
+        "claimed_config": []
+      },
+      {
+        "id": "norm_one_plus_weight",
+        "label": "RMSNorm uses (1 + weight)",
+        "hooks": [
+          "converter"
+        ],
+        "ticked": false,
+        "evidence": [
+          "model_type = \"bert\" (in [\"gemma\", \"gemma2\", \"gemma3\", \"gemma3_text\"])"
+        ],
+        "uncertain": false,
+        "source": "builtin",
+        "from_models": [
+          "gemma3"
+        ],
+        "level": "feature",
+        "model_entry": "",
+        "note": "The Gemma3 converter adds 1.0 to every norm weight; nntrainer's rms_norm multiplies by weight.",
+        "claimed_tensors": [],
+        "claimed_config": []
+      },
+      {
+        "id": "gemma4_model",
+        "label": "Gemma4 (per-layer embeddings, shared KV) -- whole model",
+        "hooks": [
+          "constructModel",
+          "createTransformerDecoderBlock",
+          "createAttention",
+          "createMlp"
+        ],
+        "ticked": false,
+        "evidence": [
+          "none of: model_type = \"bert\" (in [\"gemma4\", \"gemma4_text\"]); architectures = [\"BertForMaskedLM\"] (contains \"Gemma4ForCausalLM\")"
+        ],
+        "uncertain": false,
+        "source": "builtin",
+        "from_models": [
+          "gemma4"
+        ],
+        "level": "model",
+        "model_entry": "model:gemma4",
+        "note": "Matched as a whole model; individual Gemma4 features are not modelled yet.",
+        "claimed_tensors": [],
+        "claimed_config": []
+      },
+      {
+        "id": "lfm2_model",
+        "label": "LFM2 (convolution + attention hybrid) -- whole model",
+        "hooks": [
+          "constructModel",
+          "createTransformerDecoderBlock",
+          "createAttention",
+          "createMlp"
+        ],
+        "ticked": false,
+        "evidence": [
+          "none of: model_type = \"bert\" (eq \"lfm2\"); architectures = [\"BertForMaskedLM\"] (contains \"Lfm2ForCausalLM\")"
+        ],
+        "uncertain": false,
+        "source": "builtin",
+        "from_models": [
+          "lfm2"
+        ],
+        "level": "model",
+        "model_entry": "model:lfm2",
+        "note": "Matched as a whole model; individual LFM2 features are not modelled yet.",
+        "claimed_tensors": [],
+        "claimed_config": []
+      }
+    ],
+    "unclaimed_tensors": [
+      {
+        "pattern": "bert.embeddings.LayerNorm.beta",
+        "count": 1,
+        "example": "bert.embeddings.LayerNorm.beta",
+        "shape": [
+          768
+        ],
+        "hook": "createTransformerDecoderBlock"
+      },
+      {
+        "pattern": "bert.embeddings.LayerNorm.gamma",
+        "count": 1,
+        "example": "bert.embeddings.LayerNorm.gamma",
+        "shape": [
+          768
+        ],
+        "hook": "createTransformerDecoderBlock"
+      },
+      {
+        "pattern": "bert.embeddings.position_embeddings.weight",
+        "count": 1,
+        "example": "bert.embeddings.position_embeddings.weight",
+        "shape": [
+          512,
+          768
+        ],
+        "hook": "constructModel"
+      },
+      {
+        "pattern": "bert.embeddings.token_type_embeddings.weight",
+        "count": 1,
+        "example": "bert.embeddings.token_type_embeddings.weight",
+        "shape": [
+          2,
+          768
+        ],
+        "hook": "constructModel"
+      },
+      {
+        "pattern": "bert.embeddings.word_embeddings.weight",
+        "count": 1,
+        "example": "bert.embeddings.word_embeddings.weight",
+        "shape": [
+          30522,
+          768
+        ],
+        "hook": "constructModel"
+      },
+      {
+        "pattern": "bert.encoder.layer.*.attention.output.LayerNorm.beta",
+        "count": 12,
+        "example": "bert.encoder.layer.0.attention.output.LayerNorm.beta",
+        "shape": [
+          768
+        ],
+        "hook": "createAttention"
+      },
+      {
+        "pattern": "bert.encoder.layer.*.attention.output.LayerNorm.gamma",
+        "count": 12,
+        "example": "bert.encoder.layer.0.attention.output.LayerNorm.gamma",
+        "shape": [
+          768
+        ],
+        "hook": "createAttention"
+      },
+      {
+        "pattern": "bert.encoder.layer.*.attention.output.dense.bias",
+        "count": 12,
+        "example": "bert.encoder.layer.0.attention.output.dense.bias",
+        "shape": [
+          768
+        ],
+        "hook": "createAttention"
+      },
+      {
+        "pattern": "bert.encoder.layer.*.attention.output.dense.weight",
+        "count": 12,
+        "example": "bert.encoder.layer.0.attention.output.dense.weight",
+        "shape": [
+          768,
+          768
+        ],
+        "hook": "createAttention"
+      },
+      {
+        "pattern": "bert.encoder.layer.*.attention.self.key.bias",
+        "count": 12,
+        "example": "bert.encoder.layer.0.attention.self.key.bias",
+        "shape": [
+          768
+        ],
+        "hook": "createAttention"
+      },
+      {
+        "pattern": "bert.encoder.layer.*.attention.self.key.weight",
+        "count": 12,
+        "example": "bert.encoder.layer.0.attention.self.key.weight",
+        "shape": [
+          768,
+          768
+        ],
+        "hook": "createAttention"
+      },
+      {
+        "pattern": "bert.encoder.layer.*.attention.self.query.bias",
+        "count": 12,
+        "example": "bert.encoder.layer.0.attention.self.query.bias",
+        "shape": [
+          768
+        ],
+        "hook": "createAttention"
+      },
+      {
+        "pattern": "bert.encoder.layer.*.attention.self.query.weight",
+        "count": 12,
+        "example": "bert.encoder.layer.0.attention.self.query.weight",
+        "shape": [
+          768,
+          768
+        ],
+        "hook": "createAttention"
+      },
+      {
+        "pattern": "bert.encoder.layer.*.attention.self.value.bias",
+        "count": 12,
+        "example": "bert.encoder.layer.0.attention.self.value.bias",
+        "shape": [
+          768
+        ],
+        "hook": "createAttention"
+      },
+      {
+        "pattern": "bert.encoder.layer.*.attention.self.value.weight",
+        "count": 12,
+        "example": "bert.encoder.layer.0.attention.self.value.weight",
+        "shape": [
+          768,
+          768
+        ],
+        "hook": "createAttention"
+      },
+      {
+        "pattern": "bert.encoder.layer.*.intermediate.dense.bias",
+        "count": 12,
+        "example": "bert.encoder.layer.0.intermediate.dense.bias",
+        "shape": [
+          3072
+        ],
+        "hook": "createMlp"
+      },
+      {
+        "pattern": "bert.encoder.layer.*.intermediate.dense.weight",
+        "count": 12,
+        "example": "bert.encoder.layer.0.intermediate.dense.weight",
+        "shape": [
+          3072,
+          768
+        ],
+        "hook": "createMlp"
+      },
+      {
+        "pattern": "bert.encoder.layer.*.output.LayerNorm.beta",
+        "count": 12,
+        "example": "bert.encoder.layer.0.output.LayerNorm.beta",
+        "shape": [
+          768
+        ],
+        "hook": "createTransformerDecoderBlock"
+      },
+      {
+        "pattern": "bert.encoder.layer.*.output.LayerNorm.gamma",
+        "count": 12,
+        "example": "bert.encoder.layer.0.output.LayerNorm.gamma",
+        "shape": [
+          768
+        ],
+        "hook": "createTransformerDecoderBlock"
+      },
+      {
+        "pattern": "bert.encoder.layer.*.output.dense.bias",
+        "count": 12,
+        "example": "bert.encoder.layer.0.output.dense.bias",
+        "shape": [
+          768
+        ],
+        "hook": "setupParameters"
+      },
+      {
+        "pattern": "bert.encoder.layer.*.output.dense.weight",
+        "count": 12,
+        "example": "bert.encoder.layer.0.output.dense.weight",
+        "shape": [
+          768,
+          3072
+        ],
+        "hook": "setupParameters"
+      },
+      {
+        "pattern": "bert.pooler.dense.bias",
+        "count": 1,
+        "example": "bert.pooler.dense.bias",
+        "shape": [
+          768
+        ],
+        "hook": "setupParameters"
+      },
+      {
+        "pattern": "bert.pooler.dense.weight",
+        "count": 1,
+        "example": "bert.pooler.dense.weight",
+        "shape": [
+          768,
+          768
+        ],
+        "hook": "setupParameters"
+      },
+      {
+        "pattern": "cls.predictions.bias",
+        "count": 1,
+        "example": "cls.predictions.bias",
+        "shape": [
+          30522
+        ],
+        "hook": "setupParameters"
+      },
+      {
+        "pattern": "cls.predictions.transform.LayerNorm.beta",
+        "count": 1,
+        "example": "cls.predictions.transform.LayerNorm.beta",
+        "shape": [
+          768
+        ],
+        "hook": "createTransformerDecoderBlock"
+      },
+      {
+        "pattern": "cls.predictions.transform.LayerNorm.gamma",
+        "count": 1,
+        "example": "cls.predictions.transform.LayerNorm.gamma",
+        "shape": [
+          768
+        ],
+        "hook": "createTransformerDecoderBlock"
+      },
+      {
+        "pattern": "cls.predictions.transform.dense.bias",
+        "count": 1,
+        "example": "cls.predictions.transform.dense.bias",
+        "shape": [
+          768
+        ],
+        "hook": "setupParameters"
+      },
+      {
+        "pattern": "cls.predictions.transform.dense.weight",
+        "count": 1,
+        "example": "cls.predictions.transform.dense.weight",
+        "shape": [
+          768,
+          768
+        ],
+        "hook": "setupParameters"
+      },
+      {
+        "pattern": "cls.seq_relationship.bias",
+        "count": 1,
+        "example": "cls.seq_relationship.bias",
+        "shape": [
+          2
+        ],
+        "hook": "createAttention"
+      },
+      {
+        "pattern": "cls.seq_relationship.weight",
+        "count": 1,
+        "example": "cls.seq_relationship.weight",
+        "shape": [
+          2,
+          768
+        ],
+        "hook": "createAttention"
+      }
+    ],
+    "unclaimed_config": {
+      "hidden_act": "gelu",
+      "hidden_size": 768,
+      "intermediate_size": 3072,
+      "layer_norm_eps": 1e-12,
+      "max_position_embeddings": 512,
+      "num_attention_heads": 12,
+      "num_hidden_layers": 12,
+      "position_embedding_type": "absolute",
+      "type_vocab_size": 2,
+      "vocab_size": 30522
+    }
+  },
+  "plan": {
+    "model": "bert-base-uncased",
+    "whole_model": null,
+    "hooks": {
+      "constructModel": {
+        "features": [
+          "lm_head_tied"
+        ],
+        "reuse": null,
+        "unverified_matches": [],
+        "examples": [
+          "hook:Transformer::constructModel",
+          "hook:CausalLM::constructModel",
+          "hook:SentenceTransformer::constructModel"
+        ],
+        "new": [
+          "tensor bert.embeddings.position_embeddings.weight (x1)",
+          "tensor bert.embeddings.token_type_embeddings.weight (x1)",
+          "tensor bert.embeddings.word_embeddings.weight (x1)",
+          "config max_position_embeddings = 512",
+          "config position_embedding_type = \"absolute\"",
+          "config type_vocab_size = 2",
+          "config vocab_size = 30522"
+        ],
+        "state": "new"
+      },
+      "createTransformerDecoderBlock": {
+        "features": [],
+        "reuse": null,
+        "unverified_matches": [],
+        "examples": [],
+        "new": [
+          "tensor bert.embeddings.LayerNorm.beta (x1)",
+          "tensor bert.embeddings.LayerNorm.gamma (x1)",
+          "tensor bert.encoder.layer.*.output.LayerNorm.beta (x12)",
+          "tensor bert.encoder.layer.*.output.LayerNorm.gamma (x12)",
+          "tensor cls.predictions.transform.LayerNorm.beta (x1)",
+          "tensor cls.predictions.transform.LayerNorm.gamma (x1)"
+        ],
+        "state": "new"
+      },
+      "createAttention": {
+        "features": [
+          "rope_default"
+        ],
+        "reuse": null,
+        "unverified_matches": [],
+        "examples": [
+          "hook:BertTransformer::createAttention",
+          "hook:Transformer::createAttention",
+          "hook:Qwen2Transformer::createAttention"
+        ],
+        "new": [
+          "tensor bert.encoder.layer.*.attention.output.LayerNorm.beta (x12)",
+          "tensor bert.encoder.layer.*.attention.output.LayerNorm.gamma (x12)",
+          "tensor bert.encoder.layer.*.attention.output.dense.bias (x12)",
+          "tensor bert.encoder.layer.*.attention.output.dense.weight (x12)",
+          "tensor bert.encoder.layer.*.attention.self.key.bias (x12)",
+          "tensor bert.encoder.layer.*.attention.self.key.weight (x12)",
+          "tensor bert.encoder.layer.*.attention.self.query.bias (x12)",
+          "tensor bert.encoder.layer.*.attention.self.query.weight (x12)",
+          "tensor bert.encoder.layer.*.attention.self.value.bias (x12)",
+          "tensor bert.encoder.layer.*.attention.self.value.weight (x12)",
+          "tensor cls.seq_relationship.bias (x1)",
+          "tensor cls.seq_relationship.weight (x1)",
+          "config num_attention_heads = 12"
+        ],
+        "state": "new"
+      },
+      "createMlp": {
+        "features": [],
+        "reuse": null,
+        "unverified_matches": [],
+        "examples": [
+          "hook:BertTransformer::createMlp",
+          "hook:Transformer::createMlp",
+          "hook:TimmViTTransformer::createMlp"
+        ],
+        "new": [
+          "tensor bert.encoder.layer.*.intermediate.dense.bias (x12)",
+          "tensor bert.encoder.layer.*.intermediate.dense.weight (x12)",
+          "config hidden_act = \"gelu\"",
+          "config intermediate_size = 3072"
+        ],
+        "state": "new"
+      }
+    },
+    "composed": {
+      "setupParameters": {
+        "features": [],
+        "taken_from": [],
+        "new": [
+          "tensor bert.encoder.layer.*.output.dense.bias (x12)",
+          "tensor bert.encoder.layer.*.output.dense.weight (x12)",
+          "tensor bert.pooler.dense.bias (x1)",
+          "tensor bert.pooler.dense.weight (x1)",
+          "tensor cls.predictions.bias (x1)",
+          "tensor cls.predictions.transform.dense.bias (x1)",
+          "tensor cls.predictions.transform.dense.weight (x1)",
+          "config hidden_size = 768",
+          "config layer_norm_eps = 1e-12",
+          "config num_hidden_layers = 12"
+        ]
+      },
+      "registerCustomLayers": {
+        "features": [],
+        "taken_from": [],
+        "new": []
+      },
+      "converter": {
+        "features": [],
+        "taken_from": [],
+        "new": []
+      }
+    },
+    "converter": {
+      "reuse": null,
+      "unverified_matches": [],
+      "state": "new"
+    },
+    "new_parts": [
+      {
+        "hook": "createTransformerDecoderBlock",
+        "what": "tensor bert.embeddings.LayerNorm.beta (x1)"
+      },
+      {
+        "hook": "createTransformerDecoderBlock",
+        "what": "tensor bert.embeddings.LayerNorm.gamma (x1)"
+      },
+      {
+        "hook": "createTransformerDecoderBlock",
+        "what": "tensor bert.encoder.layer.*.output.LayerNorm.beta (x12)"
+      },
+      {
+        "hook": "createTransformerDecoderBlock",
+        "what": "tensor bert.encoder.layer.*.output.LayerNorm.gamma (x12)"
+      },
+      {
+        "hook": "createTransformerDecoderBlock",
+        "what": "tensor cls.predictions.transform.LayerNorm.beta (x1)"
+      },
+      {
+        "hook": "createTransformerDecoderBlock",
+        "what": "tensor cls.predictions.transform.LayerNorm.gamma (x1)"
+      },
+      {
+        "hook": "constructModel",
+        "what": "tensor bert.embeddings.position_embeddings.weight (x1)"
+      },
+      {
+        "hook": "constructModel",
+        "what": "tensor bert.embeddings.token_type_embeddings.weight (x1)"
+      },
+      {
+        "hook": "constructModel",
+        "what": "tensor bert.embeddings.word_embeddings.weight (x1)"
+      },
+      {
+        "hook": "constructModel",
+        "what": "config max_position_embeddings = 512"
+      },
+      {
+        "hook": "constructModel",
+        "what": "config position_embedding_type = \"absolute\""
+      },
+      {
+        "hook": "constructModel",
+        "what": "config type_vocab_size = 2"
+      },
+      {
+        "hook": "constructModel",
+        "what": "config vocab_size = 30522"
+      },
+      {
+        "hook": "createAttention",
+        "what": "tensor bert.encoder.layer.*.attention.output.LayerNorm.beta (x12)"
+      },
+      {
+        "hook": "createAttention",
+        "what": "tensor bert.encoder.layer.*.attention.output.LayerNorm.gamma (x12)"
+      },
+      {
+        "hook": "createAttention",
+        "what": "tensor bert.encoder.layer.*.attention.output.dense.bias (x12)"
+      },
+      {
+        "hook": "createAttention",
+        "what": "tensor bert.encoder.layer.*.attention.output.dense.weight (x12)"
+      },
+      {
+        "hook": "createAttention",
+        "what": "tensor bert.encoder.layer.*.attention.self.key.bias (x12)"
+      },
+      {
+        "hook": "createAttention",
+        "what": "tensor bert.encoder.layer.*.attention.self.key.weight (x12)"
+      },
+      {
+        "hook": "createAttention",
+        "what": "tensor bert.encoder.layer.*.attention.self.query.bias (x12)"
+      },
+      {
+        "hook": "createAttention",
+        "what": "tensor bert.encoder.layer.*.attention.self.query.weight (x12)"
+      },
+      {
+        "hook": "createAttention",
+        "what": "tensor bert.encoder.layer.*.attention.self.value.bias (x12)"
+      },
+      {
+        "hook": "createAttention",
+        "what": "tensor bert.encoder.layer.*.attention.self.value.weight (x12)"
+      },
+      {
+        "hook": "createAttention",
+        "what": "tensor cls.seq_relationship.bias (x1)"
+      },
+      {
+        "hook": "createAttention",
+        "what": "tensor cls.seq_relationship.weight (x1)"
+      },
+      {
+        "hook": "createAttention",
+        "what": "config num_attention_heads = 12"
+      },
+      {
+        "hook": "createMlp",
+        "what": "tensor bert.encoder.layer.*.intermediate.dense.bias (x12)"
+      },
+      {
+        "hook": "createMlp",
+        "what": "tensor bert.encoder.layer.*.intermediate.dense.weight (x12)"
+      },
+      {
+        "hook": "createMlp",
+        "what": "config hidden_act = \"gelu\""
+      },
+      {
+        "hook": "createMlp",
+        "what": "config intermediate_size = 3072"
+      },
+      {
+        "hook": "setupParameters",
+        "what": "tensor bert.encoder.layer.*.output.dense.bias (x12)"
+      },
+      {
+        "hook": "setupParameters",
+        "what": "tensor bert.encoder.layer.*.output.dense.weight (x12)"
+      },
+      {
+        "hook": "setupParameters",
+        "what": "tensor bert.pooler.dense.bias (x1)"
+      },
+      {
+        "hook": "setupParameters",
+        "what": "tensor bert.pooler.dense.weight (x1)"
+      },
+      {
+        "hook": "setupParameters",
+        "what": "tensor cls.predictions.bias (x1)"
+      },
+      {
+        "hook": "setupParameters",
+        "what": "tensor cls.predictions.transform.dense.bias (x1)"
+      },
+      {
+        "hook": "setupParameters",
+        "what": "tensor cls.predictions.transform.dense.weight (x1)"
+      },
+      {
+        "hook": "setupParameters",
+        "what": "config hidden_size = 768"
+      },
+      {
+        "hook": "setupParameters",
+        "what": "config layer_norm_eps = 1e-12"
+      },
+      {
+        "hook": "setupParameters",
+        "what": "config num_hidden_layers = 12"
+      }
+    ],
+    "summary": {
+      "reuse": 0,
+      "needs_verification": 0,
+      "new": 4,
+      "fully_explained": false
+    }
+  }
+}

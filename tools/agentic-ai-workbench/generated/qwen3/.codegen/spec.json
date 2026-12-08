@@ -1,0 +1,284 @@
+{
+  "model_id": "Qwen/Qwen3-0.6B",
+  "hf_architecture": "Qwen3ForCausalLM",
+  "prefix": "Qwen3",
+  "slug": "qwen3",
+  "transformer_class": "Qwen3WorkbenchTransformer",
+  "causallm_class": "Qwen3WorkbenchCausalLM",
+  "header_name": "qwen3_workbench_causallm.h",
+  "source_name": "qwen3_workbench_causallm.cpp",
+  "hooks": {
+    "constructModel": {
+      "hook": "constructModel",
+      "action": "inherit",
+      "state": "reuse",
+      "entry_id": "hook:CausalLM::constructModel",
+      "entry_status": "verified",
+      "owner_class": "CausalLM",
+      "code": "std::pair<Tensor, Tensor> CausalLM::constructModel() {\n\n  // base transformer (input, output_norm)\n  auto [x, h] = Transformer::constructModel();\n\n  Tensor y = buildLmHeadOutput(h, LMHEAD_UNTIE && SKIP_PREFILL);\n\n  // ModelFeatures x DeviceCaps matcher SHADOW: the model declares its\n  // features, the resolver combines them with the chosen backend's device caps\n  // into an ExecPlan. Log-only (no decision site reads the plan yet) \u2014 the\n  // model graph is unchanged, so this is byte-identical. docs \u00a710 T11.\n  if (const auto *ct =\n        nntrainer::Engine::Global().getRegisteredContext(causallm_engine())) {\n    const auto feats = getModelFeatures();\n    const auto plan = nntrainer::resolveExecPlan(ct->caps(), feats);\n    ml_logi(\"[CausalLM] %s | %s (shadow)\", feats.toString().c_str(),\n            plan.toString().c_str());\n  }\n\n  return {x, y};\n}",
+      "features": [
+        "decoder_stack",
+        "embedding",
+        "final_norm_rms",
+        "lm_head_tied"
+      ],
+      "new": [],
+      "examples": []
+    },
+    "createTransformerDecoderBlock": {
+      "hook": "createTransformerDecoderBlock",
+      "action": "inherit",
+      "state": "reuse",
+      "entry_id": "hook:Transformer::createTransformerDecoderBlock",
+      "entry_status": "verified",
+      "owner_class": "Transformer",
+      "code": "/**\n * @brief Create one decoder block with attention and feed-forward layers.\n */\nTensor Transformer::createTransformerDecoderBlock(const int layer_id,\n                                                  Tensor input) {\n\n  // norms are never a LoRA target: freeze them whenever LoRA is active.\n  std::vector<std::string> attn_norm_props = {\n    withKey(\"name\", \"layer\" + std::to_string(layer_id) + \"_attention_norm\"),\n    withKey(\"epsilon\", std::to_string(NORM_EPS)), withKey(\"packed\", \"false\")};\n  if (LORA_RANK > 0 && !TRAIN_NORMS)\n    attn_norm_props.push_back(withKey(\"trainable\", \"false\"));\n  LayerHandle attn_norm(\n    createLayer(\"rms_norm\", withHexagonEngine(attn_norm_props)));\n  Tensor normed = attn_norm(input);\n\n  Tensor att_out = createAttention(layer_id, INIT_SEQ_LEN, NUM_HEADS, HEAD_DIM,\n                                   normed, normed, normed);\n\n  LayerHandle decoder_add(createLayer(\n    \"addition\",\n    withHexagonEngine(\n      {withKey(\"name\", \"layer\" + std::to_string(layer_id) + \"_decoder_add\")})));\n  Tensor residual = decoder_add({input, att_out});\n\n  std::vector<std::string> ffn_norm_props = {\n    withKey(\"name\", \"layer\" + std::to_string(layer_id) + \"_ffn_norm\"),\n    withKey(\"epsilon\", std::to_string(NORM_EPS)), withKey(\"packed\", \"false\")};\n  if (LORA_RANK > 0 && !TRAIN_NORMS)\n    ffn_norm_props.push_back(withKey(\"trainable\", \"false\"));\n  LayerHandle ffn_norm(\n    createLayer(\"rms_norm\", withHexagonEngine(ffn_norm_props)));\n  Tensor ffn_normed = ffn_norm(residual);\n\n  Tensor ffn_out = createMlp(layer_id, DIM, INTERMEDIATE_SIZE, ffn_normed);\n\n  LayerHandle decoder_output(createLayer(\n    \"addition\",\n    withHexagonEngine({withKey(\"name\", \"layer\" + std::to_string(layer_id) +\n                                         \"_decoder_output\")})));\n  return decoder_output({residual, ffn_out});\n}",
+      "features": [
+        "block_pre_norm"
+      ],
+      "new": [],
+      "examples": []
+    },
+    "createAttention": {
+      "hook": "createAttention",
+      "action": "copy",
+      "state": "reuse",
+      "entry_id": "hook:Qwen3Transformer::createAttention",
+      "entry_status": "verified",
+      "owner_class": "Qwen3Transformer",
+      "code": "Tensor Qwen3Transformer::createAttention(const int layer_id, int seq_len,\n                                         int n_heads, int head_dim,\n                                         Tensor query, Tensor key,\n                                         Tensor value) {\n\n  // Q layer\n  std::vector<std::string> wq_props = {\n    withKey(\"name\", \"layer\" + std::to_string(layer_id) + \"_wq\"),\n    withKey(\"unit\", head_dim * n_heads), withKey(\"disable_bias\", \"true\"),\n    withKey(\"weight_initializer\", \"ones\"),\n    withKey(\"engine\", causallm_engine())};\n  if (hasLoRA(\"wq\"))\n    appendLoRAProps(wq_props);\n  else if (LORA_RANK > 0)\n    wq_props.push_back(withKey(\"trainable\", \"false\"));\n  LayerHandle wq(createLayer(\"fully_connected\", withHexagonEngine(wq_props)));\n  Tensor q = wq(query);\n\n  // Q-reshaped-norm layer (q_norm(q_proj.view(hidden_shape))).\n  // engine=GPU (mirror of Gemma4 S1.1): keeps q_norm output GPU_CLMEM-resident\n  // (the layer is registered on the cl context in registerCustomLayers) instead\n  // of draining q to the host for a CPU RMS norm every layer. Decode ~+20% on\n  // Adreno, prefill neutral, token-identical. q/k norm carry gamma so they take\n  // the GPU coop kernel directly (no gamma-free v_norm fallback concern).\n  std::vector<std::string> q_norm_params = {\n    withKey(\"name\", \"layer\" + std::to_string(layer_id) + \"_q_norm\"),\n    withKey(\"packed\", \"false\"), withKey(\"epsilon\", std::to_string(NORM_EPS)),\n    withKey(\"feature_size\", std::to_string(head_dim)),\n    withKey(\"engine\", causallm_engine())};\n  if (LORA_RANK > 0 && !TRAIN_NORMS)\n    q_norm_params.push_back(withKey(\"trainable\", \"false\"));\n  LayerHandle q_norm(createLayer(\"reshaped_rms_norm\", q_norm_params));\n  Tensor q_normed = q_norm(q);\n\n  // K layer\n  std::vector<std::string> wk_props = {\n    withKey(\"name\", \"layer\" + std::to_string(layer_id) + \"_wk\"),\n    withKey(\"unit\", head_dim * n_heads / GQA_SIZE),\n    withKey(\"disable_bias\", \"true\"), withKey(\"weight_initializer\", \"ones\"),\n    withKey(\"engine\", causallm_engine())};\n  if (hasLoRA(\"wk\"))\n    appendLoRAProps(wk_props);\n  else if (LORA_RANK > 0)\n    wk_props.push_back(withKey(\"trainable\", \"false\"));\n  LayerHandle wk(createLayer(\"fully_connected\", withHexagonEngine(wk_props)));\n  Tensor k = wk(key);\n\n  // K-reshaped-norm layer (k_norm(k_proj.view(hidden_shape))). engine=GPU as\n  // with q_norm above (GPU_CLMEM-resident, no per-layer host drain).\n  std::vector<std::string> k_norm_params = {\n    withKey(\"name\", \"layer\" + std::to_string(layer_id) + \"_k_norm\"),\n    withKey(\"packed\", \"false\"), withKey(\"epsilon\", std::to_string(NORM_EPS)),\n    withKey(\"feature_size\", std::to_string(head_dim)),\n    withKey(\"engine\", causallm_engine())};\n  if (LORA_RANK > 0 && !TRAIN_NORMS)\n    k_norm_params.push_back(withKey(\"trainable\", \"false\"));\n  LayerHandle k_norm(createLayer(\"reshaped_rms_norm\", k_norm_params));\n  Tensor k_normed = k_norm(k);\n\n  // V layer\n  std::vector<std::string> wv_props = {\n    withKey(\"name\", \"layer\" + std::to_string(layer_id) + \"_wv\"),\n    withKey(\"unit\", head_dim * n_heads / GQA_SIZE),\n    withKey(\"disable_bias\", \"true\"), withKey(\"weight_initializer\", \"ones\"),\n    withKey(\"engine\", causallm_engine())};\n  if (hasLoRA(\"wv\"))\n    appendLoRAProps(wv_props);\n  else if (LORA_RANK > 0)\n    wv_props.push_back(withKey(\"trainable\", \"false\"));\n  LayerHandle wv(createLayer(\"fully_connected\", withHexagonEngine(wv_props)));\n  Tensor v = wv(value);\n\n  // KV cache wiring. Default is external (5-input mha) with FP16\n  // placeholders owned by KVCacheManager. When NNTR_KV_INT8 is set (any\n  // value), switch to 3-input mode so mha_core allocates an INT8 cache +\n  // FP16 scale tensors internally - createKVCachePlaceholders only emits\n  // FP16 tensors so it can't host the int8 path.\n  static const bool _kv_int8_setup = std::getenv(\"NNTR_KV_INT8\") != nullptr;\n\n  // Attention core layer\n  std::vector<std::string> mha_props = {\n    withKey(\"name\", \"layer\" + std::to_string(layer_id) + \"_attention\"),\n    withKey(\"num_heads\", n_heads),\n    withKey(\"num_heads_kv\", n_heads / GQA_SIZE),\n    withKey(\"max_timestep\", std::to_string(MAX_SEQ_LEN)),\n    withKey(\"init_seq_len\", std::to_string(INIT_SEQ_LEN)),\n    withKey(\"sliding_window\", getLayerSlidingWindow(layer_id)),\n    withKey(\"rope_theta\", ROPE_THETA),\n    withKey(\"max_position_embeddings\", MAX_POSITION_EMBEDDINGS),\n    withKey(\"max_new_tokens\", std::to_string(NUM_TO_GENERATE)),\n    withKey(\"is_causal\", IS_CAUSAL ? \"true\" : \"false\"),\n    // nntr_config \"use_flash_attention\" (default true) selects the flash\n    // (GEMM) arm: the host one on the cpu engine, and on a GPU engine the\n    // device attention (cuda_attention, or the OpenCL flash / image arm\n    // under NNTR_MHA_GPU) for prefill and decode. false keeps the per-row\n    // host path, which cannot read a device-only activation pool. q_norm /\n    // k_norm above are separate layers, so every arm reads the same\n    // normalised Q/K, and RoPE is applied inside mha_core before any of\n    // them. See causallm_gemm_attention().\n    withKey(\"use_gemm_attention\",\n            causallm_gemm_attention(USE_FLASH_ATTENTION) ? \"true\" : \"false\"),\n    // Decode properties from getModelFeatures() (single source): qwen3\n    // turns them on, as Gemma-4 does, so the decode RoPE runs on the device\n    // (the fused rotate-and-commit on the Adreno image arm) instead of\n    // reading Q and K back to the host in every layer. They do not decide\n    // where decode attention runs once use_gemm_attention is on: the cuda\n    // engine routes every step to its device arm, and with NNTR_MHA_GPU the\n    // minimum flash step is 1 (x86, and ARM), so decode takes the OpenCL\n    // arm too.\n    withKey(\"gpu_decode_attn\",\n            getModelFeatures().decode_gpu ? \"true\" : \"false\"),\n    withKey(\"gpu_decode_rope\",\n            getModelFeatures().decode_rope_gpu ? \"true\" : \"false\"),\n    withKey(\"gpu_ohwi_rope\", getModelFeatures().decode_gpu ? \"true\" : \"false\"),\n  };\n  // LoRA training on the NPU: the attention runs its forward/backward on the\n  // DSP only for a layer tagged engine=htp.\n  if (FOR_TRAINING && useHexagonCdsp())\n    mha_props.push_back(withKey(\"engine\", \"htp\"));\n  LayerHandle mha(createLayer(\"mha_core\", mha_props));\n  // Training: no KV-cache placeholders. mha_core's internal-cache (3-input)\n  // construction is what its trainForwarding()/calcDerivative() require.\n  Tensor a = FOR_TRAINING\n               ? mha({q_normed, k_normed, v})\n               : wireAttentionKVCache(layer_id, n_heads, mha, q_normed,\n                                      k_normed, v, _kv_int8_setup);\n\n  // O layer\n  std::vector<std::string> wo_props = {\n    withKey(\"name\", \"layer\" + std::to_string(layer_id) + \"_attention_out\"),\n    withKey(\"unit\", DIM), withKey(\"disable_bias\", \"true\"),\n    withKey(\"weight_initializer\", \"ones\"),\n    withKey(\"engine\", causallm_engine())};\n  if (hasLoRA(\"wo\"))\n    appendLoRAProps(wo_props);\n  else if (LORA_RANK > 0)\n    wo_props.push_back(withKey(\"trainable\", \"false\"));\n  LayerHandle wo(createLayer(\"fully_connected\", withHexagonEngine(wo_props)));\n  return wo(a);\n}",
+      "features": [
+        "attn_gqa_rope",
+        "qk_norm_per_head",
+        "rope_default"
+      ],
+      "new": [],
+      "examples": []
+    },
+    "createMlp": {
+      "hook": "createMlp",
+      "action": "inherit",
+      "state": "reuse",
+      "entry_id": "hook:Transformer::createMlp",
+      "entry_status": "verified",
+      "owner_class": "Transformer",
+      "code": "/**\n * @brief Create the default feed-forward subgraph.\n */\nTensor Transformer::createMlp(const int layer_id, int dim, int hidden_dim,\n                              Tensor input) {\n\n  std::vector<std::string> ffn_up_props = {\n    withKey(\"name\", \"layer\" + std::to_string(layer_id) + \"_ffn_up\"),\n    withKey(\"unit\", hidden_dim), withKey(\"disable_bias\", \"true\"),\n    withKey(\"weight_initializer\", \"ones\")};\n  if (hasLoRA(\"ffn_up\"))\n    appendLoRAProps(ffn_up_props);\n  else if (LORA_RANK > 0)\n    ffn_up_props.push_back(withKey(\"trainable\", \"false\"));\n  LayerHandle ffn_up(\n    createLayer(\"fully_connected\", withHexagonEngine(ffn_up_props)));\n  Tensor up = ffn_up(input);\n\n  std::vector<std::string> ffn_gate_props = {\n    withKey(\"name\", \"layer\" + std::to_string(layer_id) + \"_ffn_gate\"),\n    withKey(\"unit\", hidden_dim), withKey(\"disable_bias\", \"true\"),\n    withKey(\"weight_initializer\", \"ones\")};\n  if (hasLoRA(\"ffn_gate\"))\n    appendLoRAProps(ffn_gate_props);\n  else if (LORA_RANK > 0)\n    ffn_gate_props.push_back(withKey(\"trainable\", \"false\"));\n  LayerHandle ffn_gate(\n    createLayer(\"fully_connected\", withHexagonEngine(ffn_gate_props)));\n  Tensor gate = ffn_gate(input);\n\n  LayerHandle swiglu(createLayer(\n    \"swiglu\",\n    {withKey(\"name\", \"layer\" + std::to_string(layer_id) + \"_ffn_swiglu\"),\n     withKey(\"engine\", causallm_engine())}));\n  Tensor act = swiglu({up, gate}, {1, 0});\n\n  std::vector<std::string> ffn_down_props = {\n    withKey(\"name\", \"layer\" + std::to_string(layer_id) + \"_ffn_down\"),\n    withKey(\"unit\", dim), withKey(\"disable_bias\", \"true\"),\n    withKey(\"weight_initializer\", \"ones\")};\n  if (hasLoRA(\"ffn_down\"))\n    appendLoRAProps(ffn_down_props);\n  else if (LORA_RANK > 0)\n    ffn_down_props.push_back(withKey(\"trainable\", \"false\"));\n  LayerHandle ffn_down(\n    createLayer(\"fully_connected\", withHexagonEngine(ffn_down_props)));\n  return ffn_down(act);\n}",
+      "features": [
+        "mlp_gated_silu"
+      ],
+      "new": [],
+      "examples": []
+    }
+  },
+  "converter_action": "reuse",
+  "converter_entry": "converter:res/qwen3/qwen3-0.6b/weight_converter.py",
+  "converter_status": "verified",
+  "whole_model": null,
+  "tensors": {
+    "lm_head.weight": [
+      151936,
+      1024
+    ],
+    "embed_tokens.weight": [
+      151936,
+      1024
+    ],
+    "layers.*.input_layernorm.weight": [
+      1024
+    ],
+    "layers.*.mlp.down_proj.weight": [
+      1024,
+      3072
+    ],
+    "layers.*.mlp.gate_proj.weight": [
+      3072,
+      1024
+    ],
+    "layers.*.mlp.up_proj.weight": [
+      3072,
+      1024
+    ],
+    "layers.*.post_attention_layernorm.weight": [
+      1024
+    ],
+    "layers.*.self_attn.k_norm.weight": [
+      128
+    ],
+    "layers.*.self_attn.k_proj.weight": [
+      1024,
+      1024
+    ],
+    "layers.*.self_attn.o_proj.weight": [
+      1024,
+      2048
+    ],
+    "layers.*.self_attn.q_norm.weight": [
+      128
+    ],
+    "layers.*.self_attn.q_proj.weight": [
+      2048,
+      1024
+    ],
+    "layers.*.self_attn.v_proj.weight": [
+      1024,
+      1024
+    ],
+    "norm.weight": [
+      1024
+    ]
+  },
+  "tensor_counts": {
+    "lm_head.weight": 1,
+    "embed_tokens.weight": 1,
+    "layers.*.input_layernorm.weight": 28,
+    "layers.*.mlp.down_proj.weight": 28,
+    "layers.*.mlp.gate_proj.weight": 28,
+    "layers.*.mlp.up_proj.weight": 28,
+    "layers.*.post_attention_layernorm.weight": 28,
+    "layers.*.self_attn.k_norm.weight": 28,
+    "layers.*.self_attn.k_proj.weight": 28,
+    "layers.*.self_attn.o_proj.weight": 28,
+    "layers.*.self_attn.q_norm.weight": 28,
+    "layers.*.self_attn.q_proj.weight": 28,
+    "layers.*.self_attn.v_proj.weight": 28,
+    "norm.weight": 1
+  },
+  "tensor_examples": {
+    "lm_head.weight": "lm_head.weight",
+    "embed_tokens.weight": "model.embed_tokens.weight",
+    "layers.*.input_layernorm.weight": "model.layers.0.input_layernorm.weight",
+    "layers.*.mlp.down_proj.weight": "model.layers.0.mlp.down_proj.weight",
+    "layers.*.mlp.gate_proj.weight": "model.layers.0.mlp.gate_proj.weight",
+    "layers.*.mlp.up_proj.weight": "model.layers.0.mlp.up_proj.weight",
+    "layers.*.post_attention_layernorm.weight": "model.layers.0.post_attention_layernorm.weight",
+    "layers.*.self_attn.k_norm.weight": "model.layers.0.self_attn.k_norm.weight",
+    "layers.*.self_attn.k_proj.weight": "model.layers.0.self_attn.k_proj.weight",
+    "layers.*.self_attn.o_proj.weight": "model.layers.0.self_attn.o_proj.weight",
+    "layers.*.self_attn.q_norm.weight": "model.layers.0.self_attn.q_norm.weight",
+    "layers.*.self_attn.q_proj.weight": "model.layers.0.self_attn.q_proj.weight",
+    "layers.*.self_attn.v_proj.weight": "model.layers.0.self_attn.v_proj.weight",
+    "norm.weight": "model.norm.weight"
+  },
+  "tensors_whole_model": false,
+  "known_layer_types": [
+    "causal_conv1d",
+    "causal_lm_loss",
+    "custom_multiply",
+    "deberta_attention",
+    "embedding_layer",
+    "embedding_normalize",
+    "embedding_pooling",
+    "gemma4_moe",
+    "gpt_oss_moe",
+    "gpt_oss_moe_slim_cached",
+    "mha_core",
+    "moe_cached_slim",
+    "moe_slim",
+    "per_layer_slice",
+    "qwen_moe",
+    "reshaped_rms_norm",
+    "rms_norm",
+    "rms_reverse_norm",
+    "shared_fully_connected"
+  ],
+  "core_layer_types": [
+    "activation",
+    "add",
+    "addition",
+    "attention",
+    "backbone_nnstreamer",
+    "backbone_tflite",
+    "batch_normalization",
+    "cast",
+    "centroid_knn",
+    "channel_shuffle",
+    "concat",
+    "constant_derivative",
+    "conv1d",
+    "conv2d",
+    "conv2dtranspose",
+    "cos",
+    "cross",
+    "cross_sigmoid",
+    "cross_softmax",
+    "depthwiseconv2d",
+    "divide",
+    "dropout",
+    "embedding",
+    "flatten",
+    "fully_connected",
+    "gather",
+    "geglu",
+    "gru",
+    "grucell",
+    "identity",
+    "input",
+    "kld",
+    "layer_normalization",
+    "lm_head",
+    "logit_softcapping",
+    "lstm",
+    "lstmcell",
+    "matmul",
+    "mol_attention",
+    "mse",
+    "multi_head_attention",
+    "multiout",
+    "multiply",
+    "negative",
+    "permute",
+    "pooling2d",
+    "positional_encoding",
+    "pow",
+    "preprocess_flip",
+    "preprocess_l2norm",
+    "preprocess_translate",
+    "qkv_layer",
+    "reduce_mean",
+    "reduce_sum",
+    "reshape",
+    "rmsnorm",
+    "rnn",
+    "rnncell",
+    "scalar_multiply",
+    "sigmoid_add",
+    "sigmoid_glu",
+    "sin",
+    "slice",
+    "split",
+    "sqrt",
+    "subtract",
+    "swiglu",
+    "tan",
+    "tie_word_embeddings",
+    "time_dist",
+    "transpose",
+    "upsample2d",
+    "weight",
+    "zoneout_lstmcell"
+  ],
+  "layer_classes": {
+    "causal_conv1d": "CausalConv1DLayer",
+    "causal_lm_loss": "CausalLMEvalStats",
+    "custom_multiply": "CustomMultiplyLayer",
+    "deberta_attention": "MaxRelativePositions",
+    "embedding_layer": "QuantizedLutPath",
+    "embedding_normalize": "EmbeddingNormalizeLayer",
+    "embedding_pooling": "WordEmbeddingDimension",
+    "gemma4_moe": "Gemma4MoECacheSize",
+    "gpt_oss_moe": "GptOssMoELayer",
+    "gpt_oss_moe_slim_cached": "CachedSlimGptOssMoELayer",
+    "mha_core": "NumHeads_KV",
+    "moe_cached_slim": "CachedSlimMoELayer",
+    "moe_slim": "SlimMoELayer",
+    "per_layer_slice": "PerLayerSliceLayerGPU",
+    "qwen_moe": "MoELayer",
+    "reshaped_rms_norm": "ReshapedRMSNormLayer",
+    "rms_norm": "RMSNormLayerGPU",
+    "rms_reverse_norm": "final",
+    "shared_fully_connected": "SharedMode"
+  },
+  "learned": {},
+  "other_config": {},
+  "training": true
+}

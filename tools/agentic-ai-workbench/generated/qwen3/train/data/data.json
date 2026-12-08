@@ -1,0 +1,20 @@
+{
+  "source": "C:/Users/Prachi Thakur/Downloads/nntrainer/README.md",
+  "records": 68,
+  "tokens": 3941,
+  "seq_len": 64,
+  "full_seq_loss": true,
+  "vocab_size": 151936,
+  "eos_id": 151645,
+  "windows": 62,
+  "train": {
+    "file": "train.tokens",
+    "count": 25,
+    "trained_tokens": 1600
+  },
+  "valid": {
+    "file": "valid.tokens",
+    "count": 6,
+    "trained_tokens": 384
+  }
+}

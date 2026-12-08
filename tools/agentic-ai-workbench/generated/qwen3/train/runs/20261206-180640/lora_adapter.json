@@ -1,0 +1,3945 @@
+{
+  "format": "nntrainer LoRA adapter: raw FP32 loraA / loraB per fully_connected, in graph order (Transformer::save_weight_lora)",
+  "model": "Qwen/Qwen3-0.6B",
+  "slug": "qwen3",
+  "class": "Qwen3WorkbenchCausalLM",
+  "files_hash": "2a2ab2e92e5b4626",
+  "rank": 8,
+  "alpha": 16,
+  "targets": [
+    "ffn_down",
+    "ffn_gate",
+    "ffn_up",
+    "wk",
+    "wo",
+    "wq",
+    "wv"
+  ],
+  "base_weights": "nntr_qwen3_fp32.bin",
+  "tensors": [
+    {
+      "name": "layer0_wq:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer0_wq:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        2048
+      ],
+      "len": 16384
+    },
+    {
+      "name": "layer0_wk:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer0_wk:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer0_wv:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer0_wv:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer0_attention_out:loraA",
+      "dim": [
+        1,
+        1,
+        2048,
+        8
+      ],
+      "len": 16384
+    },
+    {
+      "name": "layer0_attention_out:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer0_ffn_up:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer0_ffn_up:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        3072
+      ],
+      "len": 24576
+    },
+    {
+      "name": "layer0_ffn_gate:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer0_ffn_gate:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        3072
+      ],
+      "len": 24576
+    },
+    {
+      "name": "layer0_ffn_down:loraA",
+      "dim": [
+        1,
+        1,
+        3072,
+        8
+      ],
+      "len": 24576
+    },
+    {
+      "name": "layer0_ffn_down:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer1_wq:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer1_wq:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        2048
+      ],
+      "len": 16384
+    },
+    {
+      "name": "layer1_wk:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer1_wk:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer1_wv:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer1_wv:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer1_attention_out:loraA",
+      "dim": [
+        1,
+        1,
+        2048,
+        8
+      ],
+      "len": 16384
+    },
+    {
+      "name": "layer1_attention_out:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer1_ffn_up:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer1_ffn_up:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        3072
+      ],
+      "len": 24576
+    },
+    {
+      "name": "layer1_ffn_gate:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer1_ffn_gate:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        3072
+      ],
+      "len": 24576
+    },
+    {
+      "name": "layer1_ffn_down:loraA",
+      "dim": [
+        1,
+        1,
+        3072,
+        8
+      ],
+      "len": 24576
+    },
+    {
+      "name": "layer1_ffn_down:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer2_wq:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer2_wq:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        2048
+      ],
+      "len": 16384
+    },
+    {
+      "name": "layer2_wk:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer2_wk:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer2_wv:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer2_wv:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer2_attention_out:loraA",
+      "dim": [
+        1,
+        1,
+        2048,
+        8
+      ],
+      "len": 16384
+    },
+    {
+      "name": "layer2_attention_out:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer2_ffn_up:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer2_ffn_up:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        3072
+      ],
+      "len": 24576
+    },
+    {
+      "name": "layer2_ffn_gate:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer2_ffn_gate:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        3072
+      ],
+      "len": 24576
+    },
+    {
+      "name": "layer2_ffn_down:loraA",
+      "dim": [
+        1,
+        1,
+        3072,
+        8
+      ],
+      "len": 24576
+    },
+    {
+      "name": "layer2_ffn_down:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer3_wq:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer3_wq:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        2048
+      ],
+      "len": 16384
+    },
+    {
+      "name": "layer3_wk:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer3_wk:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer3_wv:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer3_wv:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer3_attention_out:loraA",
+      "dim": [
+        1,
+        1,
+        2048,
+        8
+      ],
+      "len": 16384
+    },
+    {
+      "name": "layer3_attention_out:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer3_ffn_up:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer3_ffn_up:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        3072
+      ],
+      "len": 24576
+    },
+    {
+      "name": "layer3_ffn_gate:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer3_ffn_gate:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        3072
+      ],
+      "len": 24576
+    },
+    {
+      "name": "layer3_ffn_down:loraA",
+      "dim": [
+        1,
+        1,
+        3072,
+        8
+      ],
+      "len": 24576
+    },
+    {
+      "name": "layer3_ffn_down:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer4_wq:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer4_wq:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        2048
+      ],
+      "len": 16384
+    },
+    {
+      "name": "layer4_wk:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer4_wk:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer4_wv:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer4_wv:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer4_attention_out:loraA",
+      "dim": [
+        1,
+        1,
+        2048,
+        8
+      ],
+      "len": 16384
+    },
+    {
+      "name": "layer4_attention_out:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer4_ffn_up:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer4_ffn_up:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        3072
+      ],
+      "len": 24576
+    },
+    {
+      "name": "layer4_ffn_gate:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer4_ffn_gate:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        3072
+      ],
+      "len": 24576
+    },
+    {
+      "name": "layer4_ffn_down:loraA",
+      "dim": [
+        1,
+        1,
+        3072,
+        8
+      ],
+      "len": 24576
+    },
+    {
+      "name": "layer4_ffn_down:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer5_wq:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer5_wq:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        2048
+      ],
+      "len": 16384
+    },
+    {
+      "name": "layer5_wk:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer5_wk:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer5_wv:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer5_wv:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer5_attention_out:loraA",
+      "dim": [
+        1,
+        1,
+        2048,
+        8
+      ],
+      "len": 16384
+    },
+    {
+      "name": "layer5_attention_out:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer5_ffn_up:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer5_ffn_up:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        3072
+      ],
+      "len": 24576
+    },
+    {
+      "name": "layer5_ffn_gate:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer5_ffn_gate:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        3072
+      ],
+      "len": 24576
+    },
+    {
+      "name": "layer5_ffn_down:loraA",
+      "dim": [
+        1,
+        1,
+        3072,
+        8
+      ],
+      "len": 24576
+    },
+    {
+      "name": "layer5_ffn_down:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer6_wq:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer6_wq:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        2048
+      ],
+      "len": 16384
+    },
+    {
+      "name": "layer6_wk:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer6_wk:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer6_wv:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer6_wv:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer6_attention_out:loraA",
+      "dim": [
+        1,
+        1,
+        2048,
+        8
+      ],
+      "len": 16384
+    },
+    {
+      "name": "layer6_attention_out:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer6_ffn_up:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer6_ffn_up:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        3072
+      ],
+      "len": 24576
+    },
+    {
+      "name": "layer6_ffn_gate:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer6_ffn_gate:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        3072
+      ],
+      "len": 24576
+    },
+    {
+      "name": "layer6_ffn_down:loraA",
+      "dim": [
+        1,
+        1,
+        3072,
+        8
+      ],
+      "len": 24576
+    },
+    {
+      "name": "layer6_ffn_down:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer7_wq:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer7_wq:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        2048
+      ],
+      "len": 16384
+    },
+    {
+      "name": "layer7_wk:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer7_wk:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer7_wv:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer7_wv:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer7_attention_out:loraA",
+      "dim": [
+        1,
+        1,
+        2048,
+        8
+      ],
+      "len": 16384
+    },
+    {
+      "name": "layer7_attention_out:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer7_ffn_up:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer7_ffn_up:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        3072
+      ],
+      "len": 24576
+    },
+    {
+      "name": "layer7_ffn_gate:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer7_ffn_gate:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        3072
+      ],
+      "len": 24576
+    },
+    {
+      "name": "layer7_ffn_down:loraA",
+      "dim": [
+        1,
+        1,
+        3072,
+        8
+      ],
+      "len": 24576
+    },
+    {
+      "name": "layer7_ffn_down:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer8_wq:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer8_wq:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        2048
+      ],
+      "len": 16384
+    },
+    {
+      "name": "layer8_wk:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer8_wk:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer8_wv:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer8_wv:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer8_attention_out:loraA",
+      "dim": [
+        1,
+        1,
+        2048,
+        8
+      ],
+      "len": 16384
+    },
+    {
+      "name": "layer8_attention_out:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer8_ffn_up:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer8_ffn_up:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        3072
+      ],
+      "len": 24576
+    },
+    {
+      "name": "layer8_ffn_gate:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer8_ffn_gate:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        3072
+      ],
+      "len": 24576
+    },
+    {
+      "name": "layer8_ffn_down:loraA",
+      "dim": [
+        1,
+        1,
+        3072,
+        8
+      ],
+      "len": 24576
+    },
+    {
+      "name": "layer8_ffn_down:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer9_wq:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer9_wq:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        2048
+      ],
+      "len": 16384
+    },
+    {
+      "name": "layer9_wk:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer9_wk:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer9_wv:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer9_wv:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer9_attention_out:loraA",
+      "dim": [
+        1,
+        1,
+        2048,
+        8
+      ],
+      "len": 16384
+    },
+    {
+      "name": "layer9_attention_out:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer9_ffn_up:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer9_ffn_up:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        3072
+      ],
+      "len": 24576
+    },
+    {
+      "name": "layer9_ffn_gate:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer9_ffn_gate:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        3072
+      ],
+      "len": 24576
+    },
+    {
+      "name": "layer9_ffn_down:loraA",
+      "dim": [
+        1,
+        1,
+        3072,
+        8
+      ],
+      "len": 24576
+    },
+    {
+      "name": "layer9_ffn_down:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer10_wq:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer10_wq:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        2048
+      ],
+      "len": 16384
+    },
+    {
+      "name": "layer10_wk:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer10_wk:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer10_wv:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer10_wv:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer10_attention_out:loraA",
+      "dim": [
+        1,
+        1,
+        2048,
+        8
+      ],
+      "len": 16384
+    },
+    {
+      "name": "layer10_attention_out:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer10_ffn_up:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer10_ffn_up:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        3072
+      ],
+      "len": 24576
+    },
+    {
+      "name": "layer10_ffn_gate:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer10_ffn_gate:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        3072
+      ],
+      "len": 24576
+    },
+    {
+      "name": "layer10_ffn_down:loraA",
+      "dim": [
+        1,
+        1,
+        3072,
+        8
+      ],
+      "len": 24576
+    },
+    {
+      "name": "layer10_ffn_down:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer11_wq:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer11_wq:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        2048
+      ],
+      "len": 16384
+    },
+    {
+      "name": "layer11_wk:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer11_wk:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer11_wv:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer11_wv:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer11_attention_out:loraA",
+      "dim": [
+        1,
+        1,
+        2048,
+        8
+      ],
+      "len": 16384
+    },
+    {
+      "name": "layer11_attention_out:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer11_ffn_up:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer11_ffn_up:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        3072
+      ],
+      "len": 24576
+    },
+    {
+      "name": "layer11_ffn_gate:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer11_ffn_gate:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        3072
+      ],
+      "len": 24576
+    },
+    {
+      "name": "layer11_ffn_down:loraA",
+      "dim": [
+        1,
+        1,
+        3072,
+        8
+      ],
+      "len": 24576
+    },
+    {
+      "name": "layer11_ffn_down:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer12_wq:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer12_wq:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        2048
+      ],
+      "len": 16384
+    },
+    {
+      "name": "layer12_wk:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer12_wk:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer12_wv:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer12_wv:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer12_attention_out:loraA",
+      "dim": [
+        1,
+        1,
+        2048,
+        8
+      ],
+      "len": 16384
+    },
+    {
+      "name": "layer12_attention_out:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer12_ffn_up:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer12_ffn_up:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        3072
+      ],
+      "len": 24576
+    },
+    {
+      "name": "layer12_ffn_gate:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer12_ffn_gate:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        3072
+      ],
+      "len": 24576
+    },
+    {
+      "name": "layer12_ffn_down:loraA",
+      "dim": [
+        1,
+        1,
+        3072,
+        8
+      ],
+      "len": 24576
+    },
+    {
+      "name": "layer12_ffn_down:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer13_wq:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer13_wq:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        2048
+      ],
+      "len": 16384
+    },
+    {
+      "name": "layer13_wk:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer13_wk:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer13_wv:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer13_wv:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer13_attention_out:loraA",
+      "dim": [
+        1,
+        1,
+        2048,
+        8
+      ],
+      "len": 16384
+    },
+    {
+      "name": "layer13_attention_out:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer13_ffn_up:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer13_ffn_up:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        3072
+      ],
+      "len": 24576
+    },
+    {
+      "name": "layer13_ffn_gate:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer13_ffn_gate:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        3072
+      ],
+      "len": 24576
+    },
+    {
+      "name": "layer13_ffn_down:loraA",
+      "dim": [
+        1,
+        1,
+        3072,
+        8
+      ],
+      "len": 24576
+    },
+    {
+      "name": "layer13_ffn_down:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer14_wq:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer14_wq:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        2048
+      ],
+      "len": 16384
+    },
+    {
+      "name": "layer14_wk:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer14_wk:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer14_wv:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer14_wv:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer14_attention_out:loraA",
+      "dim": [
+        1,
+        1,
+        2048,
+        8
+      ],
+      "len": 16384
+    },
+    {
+      "name": "layer14_attention_out:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer14_ffn_up:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer14_ffn_up:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        3072
+      ],
+      "len": 24576
+    },
+    {
+      "name": "layer14_ffn_gate:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer14_ffn_gate:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        3072
+      ],
+      "len": 24576
+    },
+    {
+      "name": "layer14_ffn_down:loraA",
+      "dim": [
+        1,
+        1,
+        3072,
+        8
+      ],
+      "len": 24576
+    },
+    {
+      "name": "layer14_ffn_down:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer15_wq:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer15_wq:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        2048
+      ],
+      "len": 16384
+    },
+    {
+      "name": "layer15_wk:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer15_wk:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer15_wv:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer15_wv:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer15_attention_out:loraA",
+      "dim": [
+        1,
+        1,
+        2048,
+        8
+      ],
+      "len": 16384
+    },
+    {
+      "name": "layer15_attention_out:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer15_ffn_up:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer15_ffn_up:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        3072
+      ],
+      "len": 24576
+    },
+    {
+      "name": "layer15_ffn_gate:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer15_ffn_gate:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        3072
+      ],
+      "len": 24576
+    },
+    {
+      "name": "layer15_ffn_down:loraA",
+      "dim": [
+        1,
+        1,
+        3072,
+        8
+      ],
+      "len": 24576
+    },
+    {
+      "name": "layer15_ffn_down:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer16_wq:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer16_wq:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        2048
+      ],
+      "len": 16384
+    },
+    {
+      "name": "layer16_wk:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer16_wk:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer16_wv:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer16_wv:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer16_attention_out:loraA",
+      "dim": [
+        1,
+        1,
+        2048,
+        8
+      ],
+      "len": 16384
+    },
+    {
+      "name": "layer16_attention_out:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer16_ffn_up:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer16_ffn_up:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        3072
+      ],
+      "len": 24576
+    },
+    {
+      "name": "layer16_ffn_gate:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer16_ffn_gate:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        3072
+      ],
+      "len": 24576
+    },
+    {
+      "name": "layer16_ffn_down:loraA",
+      "dim": [
+        1,
+        1,
+        3072,
+        8
+      ],
+      "len": 24576
+    },
+    {
+      "name": "layer16_ffn_down:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer17_wq:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer17_wq:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        2048
+      ],
+      "len": 16384
+    },
+    {
+      "name": "layer17_wk:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer17_wk:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer17_wv:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer17_wv:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer17_attention_out:loraA",
+      "dim": [
+        1,
+        1,
+        2048,
+        8
+      ],
+      "len": 16384
+    },
+    {
+      "name": "layer17_attention_out:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer17_ffn_up:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer17_ffn_up:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        3072
+      ],
+      "len": 24576
+    },
+    {
+      "name": "layer17_ffn_gate:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer17_ffn_gate:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        3072
+      ],
+      "len": 24576
+    },
+    {
+      "name": "layer17_ffn_down:loraA",
+      "dim": [
+        1,
+        1,
+        3072,
+        8
+      ],
+      "len": 24576
+    },
+    {
+      "name": "layer17_ffn_down:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer18_wq:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer18_wq:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        2048
+      ],
+      "len": 16384
+    },
+    {
+      "name": "layer18_wk:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer18_wk:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer18_wv:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer18_wv:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer18_attention_out:loraA",
+      "dim": [
+        1,
+        1,
+        2048,
+        8
+      ],
+      "len": 16384
+    },
+    {
+      "name": "layer18_attention_out:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer18_ffn_up:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer18_ffn_up:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        3072
+      ],
+      "len": 24576
+    },
+    {
+      "name": "layer18_ffn_gate:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer18_ffn_gate:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        3072
+      ],
+      "len": 24576
+    },
+    {
+      "name": "layer18_ffn_down:loraA",
+      "dim": [
+        1,
+        1,
+        3072,
+        8
+      ],
+      "len": 24576
+    },
+    {
+      "name": "layer18_ffn_down:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer19_wq:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer19_wq:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        2048
+      ],
+      "len": 16384
+    },
+    {
+      "name": "layer19_wk:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer19_wk:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer19_wv:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer19_wv:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer19_attention_out:loraA",
+      "dim": [
+        1,
+        1,
+        2048,
+        8
+      ],
+      "len": 16384
+    },
+    {
+      "name": "layer19_attention_out:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer19_ffn_up:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer19_ffn_up:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        3072
+      ],
+      "len": 24576
+    },
+    {
+      "name": "layer19_ffn_gate:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer19_ffn_gate:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        3072
+      ],
+      "len": 24576
+    },
+    {
+      "name": "layer19_ffn_down:loraA",
+      "dim": [
+        1,
+        1,
+        3072,
+        8
+      ],
+      "len": 24576
+    },
+    {
+      "name": "layer19_ffn_down:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer20_wq:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer20_wq:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        2048
+      ],
+      "len": 16384
+    },
+    {
+      "name": "layer20_wk:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer20_wk:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer20_wv:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer20_wv:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer20_attention_out:loraA",
+      "dim": [
+        1,
+        1,
+        2048,
+        8
+      ],
+      "len": 16384
+    },
+    {
+      "name": "layer20_attention_out:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer20_ffn_up:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer20_ffn_up:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        3072
+      ],
+      "len": 24576
+    },
+    {
+      "name": "layer20_ffn_gate:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer20_ffn_gate:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        3072
+      ],
+      "len": 24576
+    },
+    {
+      "name": "layer20_ffn_down:loraA",
+      "dim": [
+        1,
+        1,
+        3072,
+        8
+      ],
+      "len": 24576
+    },
+    {
+      "name": "layer20_ffn_down:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer21_wq:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer21_wq:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        2048
+      ],
+      "len": 16384
+    },
+    {
+      "name": "layer21_wk:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer21_wk:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer21_wv:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer21_wv:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer21_attention_out:loraA",
+      "dim": [
+        1,
+        1,
+        2048,
+        8
+      ],
+      "len": 16384
+    },
+    {
+      "name": "layer21_attention_out:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer21_ffn_up:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer21_ffn_up:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        3072
+      ],
+      "len": 24576
+    },
+    {
+      "name": "layer21_ffn_gate:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer21_ffn_gate:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        3072
+      ],
+      "len": 24576
+    },
+    {
+      "name": "layer21_ffn_down:loraA",
+      "dim": [
+        1,
+        1,
+        3072,
+        8
+      ],
+      "len": 24576
+    },
+    {
+      "name": "layer21_ffn_down:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer22_wq:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer22_wq:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        2048
+      ],
+      "len": 16384
+    },
+    {
+      "name": "layer22_wk:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer22_wk:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer22_wv:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer22_wv:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer22_attention_out:loraA",
+      "dim": [
+        1,
+        1,
+        2048,
+        8
+      ],
+      "len": 16384
+    },
+    {
+      "name": "layer22_attention_out:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer22_ffn_up:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer22_ffn_up:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        3072
+      ],
+      "len": 24576
+    },
+    {
+      "name": "layer22_ffn_gate:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer22_ffn_gate:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        3072
+      ],
+      "len": 24576
+    },
+    {
+      "name": "layer22_ffn_down:loraA",
+      "dim": [
+        1,
+        1,
+        3072,
+        8
+      ],
+      "len": 24576
+    },
+    {
+      "name": "layer22_ffn_down:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer23_wq:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer23_wq:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        2048
+      ],
+      "len": 16384
+    },
+    {
+      "name": "layer23_wk:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer23_wk:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer23_wv:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer23_wv:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer23_attention_out:loraA",
+      "dim": [
+        1,
+        1,
+        2048,
+        8
+      ],
+      "len": 16384
+    },
+    {
+      "name": "layer23_attention_out:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer23_ffn_up:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer23_ffn_up:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        3072
+      ],
+      "len": 24576
+    },
+    {
+      "name": "layer23_ffn_gate:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer23_ffn_gate:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        3072
+      ],
+      "len": 24576
+    },
+    {
+      "name": "layer23_ffn_down:loraA",
+      "dim": [
+        1,
+        1,
+        3072,
+        8
+      ],
+      "len": 24576
+    },
+    {
+      "name": "layer23_ffn_down:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer24_wq:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer24_wq:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        2048
+      ],
+      "len": 16384
+    },
+    {
+      "name": "layer24_wk:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer24_wk:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer24_wv:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer24_wv:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer24_attention_out:loraA",
+      "dim": [
+        1,
+        1,
+        2048,
+        8
+      ],
+      "len": 16384
+    },
+    {
+      "name": "layer24_attention_out:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer24_ffn_up:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer24_ffn_up:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        3072
+      ],
+      "len": 24576
+    },
+    {
+      "name": "layer24_ffn_gate:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer24_ffn_gate:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        3072
+      ],
+      "len": 24576
+    },
+    {
+      "name": "layer24_ffn_down:loraA",
+      "dim": [
+        1,
+        1,
+        3072,
+        8
+      ],
+      "len": 24576
+    },
+    {
+      "name": "layer24_ffn_down:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer25_wq:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer25_wq:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        2048
+      ],
+      "len": 16384
+    },
+    {
+      "name": "layer25_wk:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer25_wk:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer25_wv:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer25_wv:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer25_attention_out:loraA",
+      "dim": [
+        1,
+        1,
+        2048,
+        8
+      ],
+      "len": 16384
+    },
+    {
+      "name": "layer25_attention_out:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer25_ffn_up:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer25_ffn_up:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        3072
+      ],
+      "len": 24576
+    },
+    {
+      "name": "layer25_ffn_gate:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer25_ffn_gate:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        3072
+      ],
+      "len": 24576
+    },
+    {
+      "name": "layer25_ffn_down:loraA",
+      "dim": [
+        1,
+        1,
+        3072,
+        8
+      ],
+      "len": 24576
+    },
+    {
+      "name": "layer25_ffn_down:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer26_wq:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer26_wq:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        2048
+      ],
+      "len": 16384
+    },
+    {
+      "name": "layer26_wk:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer26_wk:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer26_wv:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer26_wv:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer26_attention_out:loraA",
+      "dim": [
+        1,
+        1,
+        2048,
+        8
+      ],
+      "len": 16384
+    },
+    {
+      "name": "layer26_attention_out:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer26_ffn_up:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer26_ffn_up:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        3072
+      ],
+      "len": 24576
+    },
+    {
+      "name": "layer26_ffn_gate:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer26_ffn_gate:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        3072
+      ],
+      "len": 24576
+    },
+    {
+      "name": "layer26_ffn_down:loraA",
+      "dim": [
+        1,
+        1,
+        3072,
+        8
+      ],
+      "len": 24576
+    },
+    {
+      "name": "layer26_ffn_down:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer27_wq:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer27_wq:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        2048
+      ],
+      "len": 16384
+    },
+    {
+      "name": "layer27_wk:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer27_wk:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer27_wv:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer27_wv:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer27_attention_out:loraA",
+      "dim": [
+        1,
+        1,
+        2048,
+        8
+      ],
+      "len": 16384
+    },
+    {
+      "name": "layer27_attention_out:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer27_ffn_up:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer27_ffn_up:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        3072
+      ],
+      "len": 24576
+    },
+    {
+      "name": "layer27_ffn_gate:loraA",
+      "dim": [
+        1,
+        1,
+        1024,
+        8
+      ],
+      "len": 8192
+    },
+    {
+      "name": "layer27_ffn_gate:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        3072
+      ],
+      "len": 24576
+    },
+    {
+      "name": "layer27_ffn_down:loraA",
+      "dim": [
+        1,
+        1,
+        3072,
+        8
+      ],
+      "len": 24576
+    },
+    {
+      "name": "layer27_ffn_down:loraB",
+      "dim": [
+        1,
+        1,
+        8,
+        1024
+      ],
+      "len": 8192
+    }
+  ],
+  "bytes": 20185088,
+  "sha256": "e15cc8d01e23f9663232947c62a415d4120d6d9f88de153ccecfdfbec0016f2e",
+  "trained_at": "2026-12-06T18:06:41+00:00",
+  "complete": true
+}
