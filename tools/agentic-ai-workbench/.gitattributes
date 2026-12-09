@@ -4,3 +4,5 @@
 *.png binary
 *.vsix binary
 *.db binary
+# Patches for other trees keep those trees' line endings byte for byte.
+*.patch -text

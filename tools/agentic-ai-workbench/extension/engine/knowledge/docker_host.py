@@ -23,6 +23,14 @@ upstream's Ubuntu CI) instead of natively.
                results (test output, the deploy bundle) are copied back there.
     mirror     tools/agentic-ai-workbench/docker/build holds copies of the
                build's build.ninja / compile_commands.json for the host side.
+    CPU        setup() reads the CPU Docker runs on (knowledge/cpu_target.py)
+               and builds for it (-Dx86-simd=none without AVX2); the build
+               records it in <build>/.workbench_cpu and is reconfigured when
+               it changes. On 64-bit ARM it also builds the tokenizer library
+               from the in-tree crate (the checkout's prebuilt is x86-64 only).
+    platform   WORKBENCH_DOCKER_PLATFORM (e.g. linux/arm64) builds and runs for
+               another CPU type than Docker's own, under emulation (slow); the
+               image, container and volume then get their own names.
 
 knowledge/verify.py and knowledge/run_model.py run their compile/link/run
 steps here through verify.DockerExecutor.
@@ -44,6 +52,8 @@ from datetime import datetime
 from pathlib import Path, PurePosixPath
 from typing import Callable, Dict, Iterable, List, Optional, Sequence, Tuple, Union
 
+from . import cpu_target
+
 DOCKERFILE = Path(__file__).resolve().parent.parent / "docker" / "Dockerfile.build"
 IMAGE_REPO = "nntr-workbench-build"
 LAYOUT = "2"  # bump when mounts/paths change: the container is recreated
@@ -55,6 +65,14 @@ CSRC = WORK / "src"                            # the copy of the checkout
 # build, whose timings stay free of profiling overhead.
 VARIANTS = {"": ("build-wb", "build"), "prof": ("build-wb-prof", "build-prof")}
 PROFILE_OPTIONS = ["-Denable-profile=true"]
+CPU_MARKER = ".workbench_cpu"  # in a build: the CPU target and options it was configured with
+# 64-bit ARM: the checkout's Applications/CausalLM/lib/libtokenizers_c.a is an
+# x86-64 prebuilt, so setup() builds the in-tree crate (tokenizers_c_win) with
+# upstream's script into the volume once, and meson links that archive.
+TOKENIZER_SCRIPT = PurePosixPath("Applications/CausalLM/tools/build_tokenizers_c.sh")
+TOKENIZER_DIR = WORK / "tokenizers"
+TOKENIZER_LIB = TOKENIZER_DIR / "aarch64-unknown-linux-gnu" / "libtokenizers_c.a"
+CARGO_HOME = WORK / "cargo"                    # crates.io downloads, kept in the volume
 CWB = PurePosixPath("/wb")                     # the workbench folder (bind mount)
 WB_REL = PurePosixPath("tools/agentic-ai-workbench")
 # Left out of the copy: version control, this workbench (pushed file by file
@@ -243,9 +261,34 @@ def daemon_status() -> Tuple[bool, str]:
     return True, f"Docker {out.strip().splitlines()[-1]}"
 
 
+PLATFORM_ENV = "WORKBENCH_DOCKER_PLATFORM"
+
+
+def platform() -> str:
+    """The Docker platform to build for when it is not Docker's own
+    (WORKBENCH_DOCKER_PLATFORM, e.g. linux/arm64: emulated, slow), else ""."""
+    return os.environ.get(PLATFORM_ENV, "").strip()
+
+
+def platform_args() -> List[str]:
+    """`--platform <p>` for docker build / run when a platform is set."""
+    return ["--platform", platform()] if platform() else []
+
+
+def selftest_rel() -> Path:
+    """The Docker self-test's folder under the workbench; an emulated platform's apart."""
+    return Path("docker") / ("selftest" + platform_suffix())
+
+
+def platform_suffix() -> str:
+    """"-arm64" etc. for the names of a build for another platform, else ""."""
+    plat = platform()
+    return "-" + re.sub(r"[^a-z0-9]+", "-", plat.split("/", 1)[-1].lower()) if plat else ""
+
+
 def image_tag() -> str:
     """The build image's tag (it changes with the Dockerfile)."""
-    return f"{IMAGE_REPO}:{_sha8(DOCKERFILE.read_bytes())}"
+    return f"{IMAGE_REPO}:{_sha8(DOCKERFILE.read_bytes())}{platform_suffix()}"
 
 
 def base_image() -> str:
@@ -316,8 +359,9 @@ def build_image(log: Optional[Log] = None, timeout: int = 3600) -> Tuple[bool, s
     if log:
         log(f"Building the Docker build image {tag} (Ubuntu 24.04 + gcc-13, first time only) ...")
     proxy_args = [a for k in proxy_env() for a in ("--build-arg", k)]  # names only: values in env
-    code, out = stream(["build", "--progress=plain", *proxy_args, "-t", tag, "-f", str(DOCKERFILE),
-                        str(DOCKERFILE.parent)], timeout, log, env=docker_env())
+    code, out = stream(["build", "--progress=plain", *platform_args(), *proxy_args, "-t", tag,
+                        "-f", str(DOCKERFILE), str(DOCKERFILE.parent)], timeout, log,
+                       env=docker_env())
     return code == 0, tag if code == 0 else out[-4000:]
 
 
@@ -378,11 +422,13 @@ class DockerHost:
         self.root = Path(root).resolve()
         self.wb_dir = self.root / Path(*WB_REL.parts)
         key = _sha8(os.path.normcase(str(self.root)).encode("utf-8"))
-        self.name = f"nntr-wb-build-{key}"
-        self.volume = f"nntr-wb-{key}"
+        self.name = f"nntr-wb-build-{key}{platform_suffix()}"
+        self.volume = f"nntr-wb-{key}{platform_suffix()}"
         self.variant = variant
         self.cbuild = CSRC / VARIANTS[variant][0]
-        self.mirror_rel = Path("docker") / VARIANTS[variant][1]
+        # Host-side files of this build; an emulated platform's apart (…-arm64).
+        self.mirror_rel = Path("docker") / (VARIANTS[variant][1] + platform_suffix())
+        self.manifest_file = self.wb_dir / "docker" / f"src_manifest{platform_suffix()}.json"
         self._ready = False
 
     # -- paths
@@ -390,6 +436,20 @@ class DockerHost:
     def build_dir(self) -> Path:
         """Host-side mirror of the build (build.ninja, compile_commands.json)."""
         return self.wb_dir / self.mirror_rel
+
+    def machine(self) -> str:
+        """`uname -m` the build's programs run on: aarch64 for a build set up for
+        64-bit ARM, else x86_64 (also for builds from before the CPU record)."""
+        return "aarch64" if self.built_for() == "arm64" else "x86_64"
+
+    def built_for(self) -> str:
+        """The CPU target the build was configured for (setup() records it), or ""
+        for a build from before that record."""
+        try:
+            record = (self.build_dir / CPU_MARKER).read_text(encoding="utf-8").split()
+        except OSError:
+            return ""
+        return record[0] if record else ""
 
     def to_container(self, host_path: Union[str, os.PathLike]) -> str:
         """Where a host file is in the container's copy (the build mirror maps to the build)."""
@@ -456,7 +516,8 @@ class DockerHost:
             code, out = run_docker(["start", self.name])
             return code == 0, self.name if code == 0 else out
         self.wb_dir.mkdir(parents=True, exist_ok=True)
-        code, out = run_docker(["run", "-d", "--name", self.name, "--label", "nntr-workbench=build",
+        code, out = run_docker(["run", "-d", *platform_args(), "--name", self.name,
+                             "--label", "nntr-workbench=build",
                              "--label", f"nntr-workbench-layout={LAYOUT}",
                              "--mount", f"type=volume,source={self.volume},target={WORK}",
                              "--mount", f"type=bind,source={self.wb_dir},target={CWB}",
@@ -507,7 +568,7 @@ class DockerHost:
     def sync_checkout(self, log: Optional[Log] = None) -> Tuple[bool, str]:
         """Bring the container's copy up to date with the checkout, file by file."""
         manifest = checkout_manifest(self.root)
-        mfile = self.wb_dir / "docker" / "src_manifest.json"
+        mfile = self.manifest_file
         mid = _sha8(json.dumps(manifest, sort_keys=True).encode("utf-8"))
         prev: Dict[str, List[int]] = {}
         code, have = self.exec(f"cat {WORK}/.src_manifest_id 2>/dev/null || true", timeout=60)
@@ -567,7 +628,7 @@ class DockerHost:
         self.build_dir.mkdir(parents=True, exist_ok=True)
         dst = self.live(self.build_dir)
         self.exec(
-            f"for f in build.ninja compile_commands.json; do "
+            f"for f in build.ninja compile_commands.json {CPU_MARKER}; do "
             f"[ -f {self.cbuild}/$f ] && cp {self.cbuild}/$f {shlex.quote(dst)}/$f; done; true",
             timeout=120,
         )
@@ -599,13 +660,106 @@ class DockerHost:
         )
 
 
+# -------------------------------------------------------------------- CPU
+DockerFn = Callable[[Sequence[str], int], Tuple[int, str]]
+
+
+def read_cpuinfo(root: os.PathLike, docker: DockerFn) -> Optional[str]:
+    """`uname -m` and /proc/cpuinfo as Docker sees them: in the workbench's build
+    container when it runs, else in a throw-away container of the build image.
+    None when neither exists (nothing is downloaded for this: Set Up checks
+    again once the container runs) or Docker could not run it. `docker` runs
+    one docker command (preflight's)."""
+    name = DockerHost(root).name
+    code, out = docker(["container", "inspect", "--format", "{{.State.Running}}", name], 20)
+    if code == 0 and out.strip() == "true":
+        code, out = docker(["exec", name, "sh", "-c", cpu_target.CPUINFO_SCRIPT], 30)
+    else:
+        tag = image_tag()
+        if docker(["image", "inspect", "--format", "{{.Id}}", tag], 20)[0] != 0:
+            return None
+        code, out = docker(["run", "--rm", *platform_args(), tag, "sh", "-c",
+                            cpu_target.CPUINFO_SCRIPT], 120)
+    return out if code == 0 and out.strip() else None
+
+
+def detect_cpu(root: os.PathLike, docker: DockerFn) -> Optional[dict]:
+    """cpu_target.parse_cpuinfo of the CPU Docker runs on, or None."""
+    text = read_cpuinfo(root, docker)
+    return cpu_target.parse_cpuinfo(text) if text is not None else None
+
+
 # ------------------------------------------------------------------ setup
-def meson_setup_command(variant: str = "") -> List[str]:
-    """The meson setup command for a build variant."""
+def meson_setup_command(variant: str = "", cpu_options: Sequence[str] = ()) -> List[str]:
+    """The meson setup command for a build variant (cpu_options: what the CPU
+    needs, cpu_target.meson_options)."""
     extra = PROFILE_OPTIONS if variant == "prof" else []
-    return ["meson", "setup", *MESON_OPTIONS, *extra, str(CSRC / VARIANTS[variant][0])]
+    return ["meson", "setup", *MESON_OPTIONS, *extra, *cpu_options,
+            str(CSRC / VARIANTS[variant][0])]
 
 
+def build_cpu(host: "DockerHost") -> Tuple[Optional[str], List[str]]:
+    """(target, meson options) for the CPU the build container runs on;
+    (None, []) when it could not be read."""
+    code, out = host.exec(cpu_target.CPUINFO_SCRIPT, timeout=60)
+    if code != 0 or not out.strip():
+        return None, []
+    target = cpu_target.parse_cpuinfo(out)["target"]
+    options = cpu_target.meson_options(target, host.root)
+    if target == "arm64":
+        options.append(f"-Dcausallm-tokenizer-lib={TOKENIZER_LIB}")
+    return target, options
+
+
+def ensure_tokenizer(host: "DockerHost", log: Log = print) -> Tuple[bool, str]:
+    """64-bit ARM: build the tokenizer library into the volume unless it is
+    there (Rust from the build image, crates from crates.io, at most
+    build_jobs() compiles at a time); (ok, the build's output when it failed)."""
+    if host.exec(f"test -f {TOKENIZER_LIB}", timeout=60)[0] == 0:
+        return True, ""
+    log("Building the tokenizer library for 64-bit ARM from"
+        " Applications/CausalLM/tokenizers_c_win (Rust; first time only) ...")
+    env = {"CARGO_HOME": str(CARGO_HOME), "CARGO_BUILD_JOBS": str(build_jobs())}
+    code, out = host.exec(["bash", str(CSRC / TOKENIZER_SCRIPT), f"--out-dir={TOKENIZER_DIR}"],
+                          env=env, timeout=7200, log=log)
+    if code != 0 or host.exec(f"test -f {TOKENIZER_LIB}", timeout=60)[0] != 0:
+        return False, "the tokenizer library did not build:\n" + out[-6000:]
+    return True, ""
+
+
+def cpu_record(target: str, options: Sequence[str]) -> str:
+    """What a build's CPU_MARKER holds: the target, then the options it needs."""
+    return " ".join([target, *options])
+
+
+def write_cpu_record(host: "DockerHost", folder: PurePosixPath, record: str) -> None:
+    """Record in a build (`folder` in the volume) what it was configured for."""
+    host.exec(f"echo {shlex.quote(record)} > {folder}/{CPU_MARKER}", timeout=60)
+
+
+def match_cpu(host: "DockerHost", folder: PurePosixPath, target: Optional[str],
+              options: Sequence[str], log: Log = print) -> Tuple[bool, str]:
+    """Reconfigure an existing build (`folder` in the volume) that was set up
+    for another CPU target or with other options (a newer workbench), and
+    record them in it. A build without the record predates this and is the
+    default (AVX2) x86 build."""
+    if not target:
+        return True, ""
+    code, out = host.exec(f"cat {folder}/{CPU_MARKER} 2>/dev/null || true", timeout=60)
+    recorded = out.strip() if code == 0 else ""
+    want = cpu_record(target, options)
+    had = recorded or (want if target == "x86-avx2" else "x86-avx2")
+    if options and had != want:
+        log(f"Reconfiguring {folder.name} for this CPU ({target}): " + " ".join(options))
+        code, out = host.exec(["meson", "configure", *options, str(folder)], timeout=600, log=log)
+        if code != 0:
+            return False, out[-6000:]
+    if recorded != want:
+        write_cpu_record(host, folder, want)
+    return True, ""
+
+
+# pylint: disable-next=too-many-return-statements
 def setup(root: os.PathLike, log: Log = print, variant: str = "") -> dict:
     """Image + container + the copy of the checkout + meson setup (the
     libraries are then built by verify.ensure_libraries). variant "prof":
@@ -630,9 +784,15 @@ def setup(root: os.PathLike, log: Log = print, variant: str = "") -> dict:
     passed, detail = host.sync_checkout(log)
     if not passed:
         return {"ok": False, "status": "setup_failed", "log": detail}
+    target, options = build_cpu(host)
+    if target == "arm64":
+        passed, detail = ensure_tokenizer(host, log)
+        if not passed:
+            return {"ok": False, "status": "setup_failed", "build_dir": str(host.build_dir),
+                    "log": detail}
     code, out = host.exec(f"test -f {host.cbuild}/build.ninja", timeout=60)
     if code != 0:
-        cmd = meson_setup_command(variant)
+        cmd = meson_setup_command(variant, options)
         log("Configuring in Docker: " + " ".join(cmd[1:]))
         code, out = host.exec(cmd, workdir=str(CSRC), timeout=3600, log=log)
         if code != 0:
@@ -642,12 +802,25 @@ def setup(root: os.PathLike, log: Log = print, variant: str = "") -> dict:
                 "build_dir": str(host.build_dir),
                 "log": out[-6000:],
             }
+        if target:
+            write_cpu_record(host, host.cbuild, cpu_record(target, options))
+    # This build and the other variant's, if it exists (a new CPU after the
+    # volume moved, or a checkout that gained -Dx86-simd).
+    for folder, _mirror in VARIANTS.values():
+        cbuild = CSRC / folder
+        if cbuild != host.cbuild and host.exec(f"test -f {cbuild}/build.ninja", timeout=60)[0]:
+            continue
+        passed, detail = match_cpu(host, cbuild, target, options, log)
+        if not passed:
+            return {"ok": False, "status": "setup_failed", "build_dir": str(host.build_dir),
+                    "log": detail}
     host.mirror_build()
     return {
         "ok": True,
         "status": "configured",
         "build_dir": str(host.build_dir),
         "container": host.name,
+        "cpu_target": target,
     }
 
 
@@ -682,8 +855,9 @@ def usage(
 ) -> dict:
     """What the workbench keeps in Docker, with sizes (`docker system df -v`).
     An item is `old` when Clean Up may remove it without losing the build:
-    a build image of an earlier Dockerfile, or a run image older than the
-    newest one of its model."""
+    a build image of an earlier Dockerfile (for the same platform: an
+    emulated platform's image is not the PC's own old one, nor the other way
+    round), or a run image older than the newest one of its model."""
     run = docker or (lambda args, timeout: run_docker(list(args), timeout=timeout))
     host = DockerHost(root)
     code, out = run(["system", "df", "-v", "--format", "{{json .}}"], 180)
@@ -715,7 +889,8 @@ def usage(
                 "size": parse_size(image.get("UniqueSize") or image.get("Size")), "old": False,
                 "created": image.get("CreatedAt", "")}
         if repo == IMAGE_REPO:
-            item["old"] = name != current
+            item["old"] = name != current and \
+                tag.partition("-")[2] == current.partition(":")[2].partition("-")[2]
         else:
             runs.setdefault(tag.rsplit("-", 1)[0], []).append(item)
         items.append(item)
@@ -791,10 +966,10 @@ def cleanup(
     if scope == "all" and not any(f["kind"] == "volume" for f in failed):
         # The host-side mirrors tell "auto" that a Docker build is set up; they go with the volume.
         for _cdir, mdir in VARIANTS.values():
-            shutil.rmtree(host.wb_dir / "docker" / mdir, ignore_errors=True)
-        shutil.rmtree(host.wb_dir / "docker" / "selftest", ignore_errors=True)
+            shutil.rmtree(host.wb_dir / "docker" / (mdir + platform_suffix()), ignore_errors=True)
+        shutil.rmtree(host.wb_dir / selftest_rel(), ignore_errors=True)
         try:
-            (host.wb_dir / "docker" / "src_manifest.json").unlink()
+            host.manifest_file.unlink()
         except OSError:
             pass
     return {"ok": not failed, "scope": scope, "removed": removed, "failed": failed,

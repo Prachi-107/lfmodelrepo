@@ -11,12 +11,16 @@ checkout:
   the workbench.
 
 Part A is parked.
+
+**Any laptop (2026-12-09):** builds for x86 CPUs without AVX2 and for 64-bit ARM; see
+[section 9](#9-any-laptop-x86-without-avx2-and-64-bit-arm).
 **Written:** 2026-11-22, after 0.4.11 (per-layer timing in the Profiler). Part B rewritten 2026-12-06.
 
 **Scope:**
 - Every file written is under `tools/agentic-ai-workbench`. No edits to
   `Applications/`, `nntrainer/` or `subprojects/`.
-- x86 only.
+- x86 only (section 9 adds x86 without AVX2 and 64-bit ARM, with one nntrainer commit on
+  the local branch `wb-x86-generic`).
 - File names below (`docker_host.py`, `webview/main.html`, `docs/SETUP.md`, ...)
   are in `tools/agentic-ai-workbench/extension/`.
 
@@ -31,6 +35,7 @@ Part A is parked.
 6. [Verification](#6-verification)
 7. [Order and checkpoints](#7-order-and-checkpoints)
 8. [Other open work](#8-other-open-work)
+9. [Any laptop: x86 without AVX2 and 64-bit ARM](#9-any-laptop-x86-without-avx2-and-64-bit-arm)
 
 ---
 
@@ -566,3 +571,87 @@ LangGraph dropped, and the Windows path test)
 - Optimizations such as quantization, using the per-layer profile.
 - The Android phone target: the same build plus the Android NDK, with the files
   pushed to the phone with `adb`.
+
+---
+
+## 9. Any laptop: x86 without AVX2 and 64-bit ARM
+
+**Asked 2026-12-09:** make the workbench usable on any laptop, including ones without AVX
+(Samsung, Dell and others). Decided: both kinds, x86 first; the nntrainer change goes in the
+checkout as its own commit; ARM is tested by emulation on this PC with capped resources.
+
+**Before:** every build needed AVX2, FMA and F16C (`meson.build` always adds
+`-mavx2 -mfma -mf16c`), and preflight stopped any Docker engine that is not x86-64. That left
+out Celeron and Pentium Silver N4020/N4500/N5100/N6000, older Pentium Gold, CPUs from before
+2013, Snapdragon X laptops (Galaxy Book4 Edge, XPS 13 9345, Surface Laptop 7) and Apple
+Silicon Macs.
+
+### 9.1 x86 without AVX2 (0.4.22)
+
+**nntrainer, commit `14f39b5f` on the local branch `wb-x86-generic`** (not pushed):
+`[build] Add an x86 build without AVX2 (-Dx86-simd=none)`.
+- `meson_options.txt`: `x86-simd` (`avx2`, the default, or `none`).
+- `meson.build`: with `none`, no AVX flags, `-DNNTR_X86_GENERIC=1`; FP16 and AVX-VNNI are
+  refused.
+- `cpu_backend/x86/avx2_impl_generic.cpp` (new): the `nntrainer::avx2` functions in plain C++.
+  The rest of the x86 backend (OpenBLAS, the GGML fallback kernels) is unchanged, so the
+  backend API stays the same. This replaces the plan's "fall through to the fallback
+  backend", which lacks several functions the x86 backend has.
+- `Applications/CausalLM/layers/mha_core.cpp`: the AVX-only paths have a plain C++ branch.
+- The default build is unchanged: Qwen3 Verify max difference 0.00308, as before.
+
+**Workbench:**
+- Set Up Docker Build reads `/proc/cpuinfo` in the build container
+  (`docker_host.detect_cpu`) and builds for it: `x86-avx2`, `x86-generic` or `arm64`
+  (`knowledge/cpu_target.py`). The target is kept in `.workbench_cpu` in each build folder;
+  when it changes, `meson configure` switches the build.
+- Preflight shows the CPU and its build. A checkout without `x86-simd` on a CPU without
+  AVX2 fails with a clear message.
+- A run that dies with SIGILL (exit 132) says the build uses CPU instructions this computer
+  lacks.
+- `docs/SETUP.md`: "Which laptops work" table, speed and memory notes, troubleshooting rows.
+
+**Checked** (this PC has AVX2, so CPUs without AVX were emulated with
+`qemu-x86_64 -cpu Westmere`):
+- The AVX2 build dies with SIGILL under Westmere (control).
+- The generic build has no AVX instructions (objdump of the libraries and programs; the
+  tokenizer's AVX code is only picked at run time).
+- Verify under Westmere: Qwen3 max difference 0.00312, LFM2 0.000239. Verify training of
+  LFM2 (2 steps) matches torch.
+- Speed, Qwen3-0.6B, 6 CPUs: AVX2 build 391 ms prefill and about 6.5 tokens/s; generic
+  build 851 ms and about 3.5 tokens/s. Same text.
+
+### 9.2 64-bit ARM (0.4.23)
+
+**Workbench:**
+- `docker/Dockerfile.build` installs Rust (`rustc-1.91`, `cargo-1.91`) on arm64 only.
+- On arm64, Set Up builds the Hugging Face tokenizer library once with upstream's
+  `Applications/CausalLM/tools/build_tokenizers_c.sh` into the build volume, and passes it
+  with `-Dcausallm-tokenizer-lib`. The prebuilt one in the checkout is x86-64 only.
+- ARM builds also use `-Denable-fp16=true` (CausalLM's ARM attention in `mha_core.cpp` calls
+  nntrainer's FP16 GEMMs, as in upstream's Android builds) and `-Dwerror=false` (with
+  iniparser built from `subprojects/`, KleidiAI's C files stop on `-Wmissing-include-dirs`).
+  No nntrainer change was needed for ARM.
+- A build's `.workbench_cpu` record holds the target and its options, so a build made with
+  other options is reconfigured once by Set Up.
+- Preflight accepts 64-bit ARM; on ARM the network check adds crates.io.
+- Runner bundles are named after the build: `linux-aarch64[-kind]` on ARM, `linux-x86_64`
+  as before on x86.
+- `WORKBENCH_DOCKER_PLATFORM=linux/arm64` builds for another platform under emulation. Its
+  image, container, volume, run images, host-side build copy, checkout record and self-test
+  folder all get an `-arm64` suffix, so it never touches the PC's own build.
+
+**Checked** (emulated on this PC, capped at 6 CPUs and 6 GB):
+- Set Up built the tokenizer library and configured for `arm64`; nntrainer and CausalLM built
+  (357 steps, 32 minutes under emulation).
+- Verify: Qwen3 max difference 0.00308 (x86: 0.00308), LFM2 0.000238 (x86: 0.000239); tokens
+  match.
+- Verify training of LFM2 (2 steps): losses 4.507165 and 3.013151, as torch; every LoRA tensor
+  within 1.5e-05; the adapter reloads exactly. Runner bundle `linux-aarch64-train`.
+- Without i8mm (Apple M1, Snapdragon 7c/8cx): the Qwen3 harness passes on an emulated
+  Cortex-A76 (dotprod, no i8mm) with the same result. Control: an `smmla` (i8mm) instruction
+  stops with SIGILL there. In `libnntrainer.so`, i8mm instructions appear only in the quantized
+  kernels (KleidiAI int4/int8 and GGML Q4_0/Q8_0), so the CPU check warns instead of failing.
+
+**Still needed:** a check on a real Snapdragon X or Apple Silicon laptop. Emulation is too
+slow for a real model.

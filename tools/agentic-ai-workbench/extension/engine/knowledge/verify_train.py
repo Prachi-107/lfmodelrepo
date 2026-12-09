@@ -160,6 +160,17 @@ def _losses(parsed: dict) -> List[Optional[float]]:
     return [e.get("train_loss") for e in parsed.get("epochs") or []]
 
 
+def crash_result(run: dict) -> dict:
+    """The verify_train result of a run that stopped early: an illegal
+    instruction (the CPU, not the code), out of memory, or a crash."""
+    text = run["log"] + "\n" + run["error"]
+    if verify.illegal_instruction(text, run["exit_code"]):
+        return {"status": "error", "why": verify.ILLEGAL_INSTRUCTION_WHY, "log": run["log"]}
+    oom = verify.out_of_memory(text, run["exit_code"])
+    return {"status": "crashed", "why": ("out of memory: " if oom else "") + run["error"][:2000],
+            "log": run["log"]}
+
+
 # pylint: disable-next=too-many-arguments,too-many-locals,too-many-return-statements
 # pylint: disable-next=too-many-statements
 def verify_training(review_path: os.PathLike, nntrainer_root: Optional[os.PathLike] = None,
@@ -222,9 +233,7 @@ def verify_training(review_path: os.PathLike, nntrainer_root: Optional[os.PathLi
                      timeout, log)
     parsed_a = run_a["parsed"]
     if run_a["error"]:
-        oom = verify.out_of_memory(run_a["log"] + "\n" + run_a["error"], run_a["exit_code"])
-        return save({"status": "crashed", "why": ("out of memory: " if oom else "")
-                     + run_a["error"][:2000], "log": run_a["log"]})
+        return save(crash_result(run_a))
     missing = [n for n in ["lora_initial.bin"] + [f"lora_epoch{i + 1}.bin" for i in range(STEPS)]
                if n not in run_a["files"]]
     if missing or not parsed_a.get("fc_layout") or not parsed_a.get("layout"):

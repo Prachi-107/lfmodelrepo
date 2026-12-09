@@ -1545,7 +1545,7 @@ let preflightState = null;      // last preflight event
 
 function preflightSectionHtml() {
   const p = preflightState;
-  const btn = `<button class="rv-btn" id="rvPreflight" title="Check Docker (running, x86-64, memory, disk), the git submodules, the Python environment, the Claude CLI and the network"${reviewBusy ? " disabled" : ""}>${p ? "↻ Check again" : "▶ Check Docker setup"}</button>`;
+  const btn = `<button class="rv-btn" id="rvPreflight" title="Check Docker (running, the CPU, memory, disk), the git submodules, the Python environment, the Claude CLI and the network"${reviewBusy ? " disabled" : ""}>${p ? "↻ Check again" : "▶ Check Docker setup"}</button>`;
   if (!p) {
     return `<div class="rv-sec">Docker setup</div><div class="rv-compile"><div class="row1"><span class="msg-line">Not checked yet. The check also runs by itself before Docker setup, Verify and Run.</span>${btn}</div></div>`;
   }
@@ -1554,9 +1554,12 @@ function preflightSectionHtml() {
   const problems = (p.checks || []).filter((c) => c.status === "fail" || c.status === "warn").map((c) =>
     `<div class="rv-item ${c.status === "fail" ? "rv-err" : "rv-warn"}"><span class="mk">${mark[c.status]}</span>` +
     `<span>${escapeHtml(c.label)}: ${escapeHtml(c.detail)}${c.fix ? `<br><span class="fix">Fix: ${escapeHtml(c.fix)}</span>` : ""}</span></div>`).join("");
-  const passed = (p.checks || []).filter((c) => c.status === "pass").map((c) => c.label);
+  // The CPU line keeps its detail when it passes: which CPU, and which nntrainer build it gets.
+  const cpu = (p.checks || []).find((c) => c.id === "cpu" && c.status === "pass");
+  const cpuRow = cpu ? `<div class="rv-item"><span class="mk rv-ok">✓</span><span>CPU: ${escapeHtml(cpu.detail)}</span></div>` : "";
+  const passed = (p.checks || []).filter((c) => c.status === "pass" && c !== cpu).map((c) => c.label);
   const okRow = passed.length ? `<div class="rv-item"><span class="mk rv-ok">✓</span><span>${escapeHtml(passed.join(" · "))}</span></div>` : "";
-  return `<div class="rv-sec">Docker setup</div><div class="rv-compile ${cls}"><div class="row1"><span class="msg-line">${escapeHtml(p.summary)}</span>${btn}</div>${problems}${okRow}</div>`;
+  return `<div class="rv-sec">Docker setup</div><div class="rv-compile ${cls}"><div class="row1"><span class="msg-line">${escapeHtml(p.summary)}</span>${btn}</div>${problems}${cpuRow}${okRow}</div>`;
 }
 
 // ---- Verify (build + run vs a tiny Hugging Face copy of the architecture) ----

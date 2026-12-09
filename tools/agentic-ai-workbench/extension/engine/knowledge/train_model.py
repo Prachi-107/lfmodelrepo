@@ -808,7 +808,7 @@ def fetch_adapter(ex, train_c: str, dest: Path) -> Optional[Path]:
 def train_args(ex, tag: str, model_c: str, train_c: str, name: str, cpus: Optional[str],
                memory: Optional[str]) -> List[str]:
     """`docker run` for a training run: the volume writable (the adapter goes to out/)."""
-    args = ["run", "--rm", "--name", name,
+    args = ["run", "--rm", *docker_host.platform_args(), "--name", name,
             "--mount", f"type=volume,source={ex.host.volume},target=/work"]
     if cpus:
         args += ["--cpus", str(cpus)]
@@ -1001,6 +1001,8 @@ def train_generated(review_path: os.PathLike, data_path: Optional[os.PathLike] =
                  + (f" and the limit {rm.gib(limit)}" if limit else "")
                  + ". Use a shorter sequence length or a smaller batch. "
                  + rm.memory_advice(memory))
+    elif error and verify.illegal_instruction(out, code):
+        error = "training stopped: " + verify.ILLEGAL_INSTRUCTION_WHY
     if not error and summary["nan_step"]:
         error = (f"the loss became NaN at step {summary['nan_step']}: the forward or backward"
                  " pass is wrong (or the learning rate far too high)")

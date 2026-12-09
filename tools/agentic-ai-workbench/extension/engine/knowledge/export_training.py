@@ -409,7 +409,7 @@ def readme(review: dict, info: dict, names: List[str]) -> str:
         "",
         "You need an nntrainer checkout with the training API"
         " (`Transformer::initializeForTraining`, as on the `npu-lora-htp-training` branch). The"
-        " workbench builds this code on Linux x86-64 (Ubuntu 24.04, gcc 13).",
+        " workbench builds this code on Linux x86-64 or 64-bit ARM (Ubuntu 24.04, gcc 13).",
         "",
         f"1. Copy this folder to `Applications/CausalLM/{exe}`.",
         "2. Add this line at the end of `Applications/CausalLM/meson.build`:",
@@ -428,6 +428,18 @@ def readme(review: dict, info: dict, names: List[str]) -> str:
         " (about 30 files) before the program. Each compile job can take 1 GB or more: on a"
         " computer (or Docker) with little memory, limit them, for example"
         " `ninja -j4 -C build ...`.",
+        "",
+        "nntrainer's x86 build needs a CPU with AVX2, FMA and F16C (Intel Core from 2013 on, AMD"
+        " Ryzen). For one without them (Celeron or Pentium Silver N4020, N4500, N5100), add"
+        " `-Dx86-simd=none` to `meson setup` if the checkout has that option (the workbench's"
+        " Set Up Docker Build adds it when it finds such a CPU); otherwise the program stops with"
+        " \"Illegal instruction\". On 64-bit ARM Linux,"
+        " `Applications/CausalLM/lib/libtokenizers_c.a` (x86-64) does not link: build the tokenizer"
+        " with"
+        " `Applications/CausalLM/tools/build_tokenizers_c.sh` (needs Rust) and pass the archive it"
+        " prints with `-Dcausallm-tokenizer-lib=<path>`. Add `-Denable-fp16=true` (CausalLM's ARM"
+        " attention calls nntrainer's FP16 GEMMs) and `-Dwerror=false` (with iniparser built from"
+        " `subprojects/`, some ARM C files otherwise stop on a warning).",
         "",
         f"The program is `build/Applications/CausalLM/{exe}/{exe}`. If the model's own sources are"
         " already built into `libcausallm` (the workbench's `installGeneratedFiles`), take them out"

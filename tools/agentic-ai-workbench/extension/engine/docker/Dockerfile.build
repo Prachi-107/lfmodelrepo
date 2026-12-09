@@ -1,6 +1,7 @@
 # Build environment for the Agentic AI Workbench (knowledge/docker_host.py).
 # Ubuntu 24.04 with gcc-13, like upstream's Ubuntu CI
-# (.github/workflows/ubuntu_clean_meson_build.yml). x86-64 hosts only for now.
+# (.github/workflows/ubuntu_clean_meson_build.yml). x86-64 and 64-bit ARM
+# (the pinned base is a multi-arch image; Docker picks its own CPU's).
 #
 # How it is used: one long-running container per nntrainer checkout. The
 # checkout is COPIED, file by file, into a Docker volume (/work/src) and built
@@ -23,6 +24,18 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         libopenblas-dev libiniparser-dev libjsoncpp-dev libcurl4-openssl-dev libgtest-dev libgmock-dev \
         python3 ca-certificates curl wget tar file \
     && rm -rf /var/lib/apt/lists/*
+
+# 64-bit ARM only: the checkout's tokenizer library
+# (Applications/CausalLM/lib/libtokenizers_c.a) is an x86-64 prebuilt, so the
+# workbench builds the in-tree crate (tokenizers_c_win) once per volume with
+# upstream's tools/build_tokenizers_c.sh. Ubuntu's versioned Rust comes from the
+# same package servers as the rest (no rustup download).
+RUN if [ "$(dpkg --print-architecture)" = "arm64" ]; then \
+        apt-get update && apt-get install -y --no-install-recommends rustc-1.91 cargo-1.91 \
+        && rm -rf /var/lib/apt/lists/* \
+        && ln -s /usr/bin/rustc-1.91 /usr/local/bin/rustc \
+        && ln -s /usr/bin/cargo-1.91 /usr/local/bin/cargo; \
+    fi
 
 # Upstream's example apps copy their resources with `cp -lr` (hard links).
 # Hard links fail across the volume / bind-mount boundary, so `cp` here

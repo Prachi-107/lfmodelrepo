@@ -340,7 +340,7 @@ def test_the_bundle_key_follows_the_docker_copy_of_the_checkout():
     ex.host = dh.DockerHost(root)
     with _patched(verify, build_status=lambda r, ex=None, host=None: status):
         bundle_key = rm._bundle_key(review, ex)
-        mfile = ex.host.wb_dir / "docker" / "src_manifest.json"
+        mfile = ex.host.manifest_file
         mfile.parent.mkdir(parents=True)
         mfile.write_text(json.dumps({"id": "abc12345"}), encoding="utf-8")
         assert rm._bundle_key(review, ex) != bundle_key

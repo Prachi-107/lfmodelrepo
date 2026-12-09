@@ -138,15 +138,46 @@ Output: `generated/<model>/verify/` (fixture, harness, `gtest.json`).
 
 ### Docker on any computer
 
-The Docker build is meant to work on any **x86-64** computer (Windows with Docker Desktop, or Linux with
-Docker Engine). ARM computers such as Apple Silicon Macs are not supported yet.
+The Docker build is meant to work on any **x86-64** or **64-bit ARM** computer (Windows or macOS with
+Docker Desktop, or Linux with Docker Engine).
+
+#### Which laptops work
+
+The brand (Samsung, Dell, HP, Lenovo, …) does not matter; the CPU does. **Check Docker Setup** has a
+**CPU** line that names the CPU Docker runs on and the nntrainer build it gets.
+
+| CPU | Examples | Works? |
+|---|---|---|
+| x86-64 with AVX2, FMA and F16C | Intel Core i3/i5/i7/i9 from 2013 on (4th gen "Haswell" and newer), Core Ultra, Intel N100/N200, AMD Ryzen | Yes: nntrainer's default x86 build |
+| x86-64 without AVX2 | Celeron / Pentium Silver N4020, N4500, N5030, N5100, N6000; Pentium Gold before about 2020; Core CPUs before 2013 | Yes, with a checkout that has nntrainer's `x86-simd` option (`git apply tools/agentic-ai-workbench/patches/0001-x86-build-without-avx2.patch` adds it): **Set Up Docker Build** then builds with `-Dx86-simd=none` (no AVX instructions; slower, see below). On a checkout without the option the CPU check fails and says so |
+| 64-bit ARM with NEON, dotprod and i8mm | Snapdragon X laptops (Galaxy Book4 Edge, XPS 13 9345, Surface Laptop 7), Apple M2 and newer | Yes: nntrainer's aarch64 build. **Set Up Docker Build** also builds the tokenizer library from its Rust crate once (the checkout's prebuilt is x86-64 only), which needs crates.io, builds with FP16 on (`-Denable-fp16=true`, as upstream's Android builds; CausalLM's ARM attention needs it) and turns off nntrainer's warnings-as-errors (`-Dwerror=false`: some of its ARM C files stop on a missing-folder warning otherwise) |
+| 64-bit ARM without i8mm | Apple M1, Snapdragon 7c / 8cx | Yes for the workbench's FP32 models (Verify, Run, training): checked on an emulated Cortex-A76, which has dotprod but no i8mm. nntrainer's quantized kernels (int4, Q4_0, Q8_0) use i8mm and stop with "Illegal instruction" there; the CPU check warns |
+
+* **Speed without AVX2.** Matrix products still go through OpenBLAS, which picks the best kernels the CPU
+  has when it runs; the rest of nntrainer's kernels are plain C++. Expect Run to be noticeably slower than
+  on an AVX2 laptop of the same class.
+* **Memory.** 8 GB of RAM is the practical minimum: Docker Desktop gets about half of it, enough for the
+  build and for models up to about 0.6B parameters. 16 GB is comfortable.
+* **The build follows the CPU.** The build records the CPU it was made for (`build-wb/.workbench_cpu`).
+  If the volume ends up on a computer with another CPU, **Set Up Docker Build** reconfigures the build
+  (and the per-layer timing build) for it; the next Verify or Run rebuilds the libraries and the runner.
+  The runner bundle of an ARM build is `deploy/linux-aarch64` (x86-64: `deploy/linux-x86_64`).
+* **Python on Windows on ARM.** Verify computes its reference with PyTorch in the workbench's Python
+  environment on the host, not in Docker. Install the ARM64 Python 3.12 from python.org; if pip finds no
+  PyTorch wheel for it, the x64 Python also works under Windows' x64 emulation, more slowly.
+* **Building for another CPU type (advanced).** Set `WORKBENCH_DOCKER_PLATFORM=linux/arm64` (or
+  `linux/amd64`) before starting VS Code to build and run for that CPU type under Docker's emulation, for
+  example to try the ARM build on an x86 PC. Everything is several times slower. The image, container and
+  volume get their own names (`…-arm64`), and so do the host-side copies under `docker/`
+  (`build-arm64`, `src_manifest-arm64.json`, `selftest-arm64`), so the PC's own build is not touched;
+  Clean Up treats them apart.
 
 * **System check.** Command palette → **AI Compiler Workbench: Check Docker Setup**. It also runs by itself
   before Set Up Docker Build, Verify and Run in Docker, and stops a step only for what that step needs.
-  It checks: Docker installed and running, that it builds for x86-64, Docker's memory and CPUs, free disk
-  (here and inside Docker), the git submodules, the Python packages, the Claude CLI, the proxy, whether
-  Docker Hub, the Ubuntu servers and Hugging Face can be reached, how much the workbench keeps in Docker,
-  and the last self-test. Each problem comes with a fix. The Review tab shows the last result under
+  It checks: Docker installed and running, that it builds for x86-64 or 64-bit ARM, the CPU (see above),
+  Docker's memory and CPUs, free disk (here and inside Docker), the git submodules, the Python packages,
+  the Claude CLI, the proxy, whether Docker Hub, the Ubuntu servers and Hugging Face (and crates.io on
+  ARM) can be reached, how much the workbench keeps in Docker, and the last self-test. Each problem comes with a fix. The Review tab shows the last result under
   **Docker setup**.
 * **Memory.** Builds run as many parallel compiles as Docker's memory allows (one per 1.5 GB, at most one
   per CPU). If the compiler is still killed for lack of memory, the build retries once with half the
@@ -463,7 +494,10 @@ The **AI Compiler Workbench** output panel shows every command and its output. C
 | Set Up nntrainer Build: "path_too_long" | Enable long paths (Settings → System → For developers), or move the checkout to a shorter folder |
 | Verify: fixture_failed with "auto_map" | Models with custom Hugging Face code are not verified yet (built-in transformers architectures only) |
 | Docker is installed but not running | Start Docker Desktop, then try again |
-| Docker setup check: "not x86-64" | The Docker build supports x86-64 computers only for now |
+| Docker setup check: "not x86-64 or 64-bit ARM" | The Docker build supports x86-64 and 64-bit ARM computers only |
+| Set Up Docker Build: "the tokenizer library did not build" (ARM) | It needs crates.io once: check the connection or `HTTPS_PROXY`, then run **Set Up Docker Build** again |
+| Docker setup check, CPU: "has no AVX2 …, which this nntrainer checkout's x86 build always uses" | Add the option to the checkout: in the nntrainer checkout run `git apply tools/agentic-ai-workbench/patches/0001-x86-build-without-avx2.patch`, then **Set Up Docker Build** again (see **Which laptops work**) |
+| "the program used a CPU instruction this computer does not have (SIGILL)" | The build was made for another CPU (an AVX2 build on a CPU without AVX2): run **Set Up Docker Build** again |
 | "the compiler ran out of memory in Docker" | Give Docker more memory (see **Docker on any computer**), then try again |
 | Run: "needs about X GB of memory to run" | Give Docker more memory, raise or clear `runMemory`, or use a smaller model |
 | Docker setup check: old images can be freed | **Clean Up Docker** → Old images only |

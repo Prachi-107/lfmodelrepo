@@ -37,6 +37,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable, Dict, List
 
+from . import docker_host
 from . import preflight
 from . import verify
 
@@ -55,7 +56,7 @@ def _now() -> str:
 
 def result_dir(root: Path) -> Path:
     """Where the self-test writes its result and log."""
-    return Path(root) / "tools" / "agentic-ai-workbench" / "docker" / "selftest"
+    return Path(root) / "tools" / "agentic-ai-workbench" / docker_host.selftest_rel()
 
 
 # pylint: disable-next=R0914,R0913,R0912,R0915,R0911
@@ -216,6 +217,9 @@ def run_selftest(
     )
     logs.append(text)
     test = verify.parse_gtest(gjson).get(TEST_NAME)
+    if test is None and verify.illegal_instruction(text, code):
+        stage("test run", False, start, "illegal instruction (SIGILL)")
+        return finish("crashed", "the reference test died: " + verify.ILLEGAL_INSTRUCTION_WHY)
     if test is None:
         stage("test run", False, start, f"the test exited with {code} before finishing")
         return finish(

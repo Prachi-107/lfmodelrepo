@@ -57,6 +57,7 @@ from . import compile_check    # only use each other at call time, never while l
 from . import docker_host
 from . import preflight
 from .code_bank import CodeBank, workbench_dir
+from .cpu_target import ILLEGAL_INSTRUCTION_WHY, illegal_instruction, target_label
 from .docker_host import DockerHost, wait_streaming
 
 FIXTURE_SCRIPT = Path(__file__).with_name("verify_fixture.py")
@@ -425,10 +426,13 @@ class DockerExecutor:
         return self.host.build_dir
 
     def describe(self) -> str:
-        """The build host, for the log."""
+        """The build host, for the log (and the runner bundle's key: a build for
+        another CPU makes another bundle)."""
+        built_for = self.host.built_for()
         return "Docker (Ubuntu 24.04, gcc-13" + (
-            ", nntrainer profiler on)" if self.variant == "prof" else ")"
-        )
+            ", nntrainer profiler on" if self.variant == "prof" else ""
+        ) + (f", built for {target_label(built_for)}"
+             if built_for not in ("", "x86-avx2") else "") + ")"
 
     def path(self, part: os.PathLike) -> str:
         """A host path as the container sees it."""
@@ -1413,6 +1417,10 @@ def verify_generated(
     numbers["argmax_match"] = report.get("argmax_got") is not None and \
         report.get("argmax_got") == report.get("argmax_ref")
     run_log = out[-12000:]
+    if official is None and illegal_instruction(out, code):
+        # The CPU, not the generated code: nothing for a fix to change.
+        return save(dict(numbers, status="error", exit_code=code, error=ILLEGAL_INSTRUCTION_WHY,
+                         log="the harness died on an illegal instruction\n" + run_log))
     if official is None:
         return save(dict(numbers, status="crashed", exit_code=code,
                          log=f"the harness exited with {code} before finishing the test\n{run_log}",

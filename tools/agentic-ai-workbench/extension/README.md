@@ -21,7 +21,10 @@ A VS Code extension that turns a Hugging Face causal language model into nntrain
 * The nntrainer checkout, opened as the folder in VS Code.
 * Python 3.10 or newer. The workbench sets up its own environment on first use.
 * The Claude Code CLI, signed in once (run `claude` in a terminal).
-* Docker (Docker Desktop on Windows) on an x86-64 computer, for Verify and Run.
+* Docker (Docker Desktop on Windows or macOS) on an x86-64 or 64-bit ARM computer, for Verify and Run.
+  Any brand works; x86 CPUs without AVX2 (e.g. Celeron N4020) need a checkout with nntrainer's
+  `x86-simd` option (the workbench's `patches/0001-x86-build-without-avx2.patch` adds it). See "Which laptops
+  work" in [docs/SETUP.md](docs/SETUP.md).
 
 ## Quick start
 

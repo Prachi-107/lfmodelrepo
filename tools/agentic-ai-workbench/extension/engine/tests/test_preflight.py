@@ -30,10 +30,17 @@ for p in (os.path.dirname(_HERE), _HERE):
     if p not in sys.path:
         sys.path.insert(0, p)
 
+from knowledge import docker_host as dh  # noqa: E402
 from knowledge import preflight as pf  # noqa: E402
 
 GB = pf.GB
 _TMP = tempfile.mkdtemp(prefix="preflight_test_")
+# `uname -m` + /proc/cpuinfo of an x86 CPU with AVX2 (what the fake Docker reports by default).
+CPUINFO_AVX2 = (
+    "x86_64\nprocessor\t: 0\nvendor_id\t: GenuineIntel\n"
+    "model name\t: Intel(R) Core(TM) i7-4770 CPU @ 3.40GHz\n"
+    "flags\t\t: fpu vme sse sse2 ssse3 fma cx16 sse4_1 sse4_2 movbe popcnt aes avx f16c avx2\n"
+)
 
 
 def _checkout(submodule=True, causallm=True):
@@ -66,6 +73,7 @@ def fake_docker(
     image=True,
     df_kb=50 * 1024 * 1024,
     info_extra=None,
+    cpuinfo=CPUINFO_AVX2,
 ):
     """A stand-in for the docker CLI in the given state (it records every call)."""
     calls = []
@@ -95,6 +103,8 @@ def fake_docker(
             return (0, "sha256:abc\n") if image else (1, "Error: No such image")
         if (attn[0] == "exec" or attn[0] == "run") and "df" in attn:
             return 0, _df(df_kb)
+        if attn[0] in ("exec", "run") and attn[-1].endswith("cat /proc/cpuinfo"):
+            return (0, cpuinfo) if cpuinfo else (1, "no shell in this image")
         return 1, "unexpected docker " + " ".join(attn)
     docker.calls = calls
     return docker
@@ -184,16 +194,36 @@ def test_docker_not_running():
     assert by_id["docker_disk"]["status"] == "skip"
 
 
-def test_arm_docker_is_not_supported_yet():
-    """Arm Docker is not supported yet."""
-    res = _run(step="verify", docker=fake_docker(arch="aarch64"))
+def test_docker_cpu_types():
+    """x86-64 and 64-bit ARM Docker engines build; other CPU types stop the
+    Docker steps; a platform set for emulation warns. On ARM the network
+    check also asks crates.io (the tokenizer library is built from Rust)."""
+    for arch in ("amd64", "x86_64", "aarch64", "arm64"):
+        assert _by_id(_run(docker=fake_docker(arch=arch)))["docker_cpu"]["status"] == "pass"
+    res = _run(step="verify", docker=fake_docker(arch="riscv64"))
     by_id = _by_id(res)
     assert res["blocking"] == ["docker_cpu"]
-    assert (
-        "not x86-64" in by_id["docker_cpu"]["detail"]
-        and "x86-64 computers only" in by_id["docker_cpu"]["fix"]
-    )
-    assert _by_id(_run(docker=fake_docker(arch="amd64")))["docker_cpu"]["status"] == "pass"
+    assert "not x86-64 or 64-bit ARM" in by_id["docker_cpu"]["detail"]
+    seen = []
+
+    def http_get(url, *_args, **_kwargs):
+        seen.append(url)
+        return 200, ""
+    _run(step="setup", http_get=http_get, network=True, docker=fake_docker(arch="aarch64"))
+    assert any("crates.io" in url for url in seen) and len(seen) == 4
+    old = os.environ.get(dh.PLATFORM_ENV)
+    os.environ[dh.PLATFORM_ENV] = "linux/arm64"
+    try:
+        seen.clear()
+        res = _run(step="setup", http_get=http_get, network=True)
+        cpu = _by_id(res)["docker_cpu"]
+        assert cpu["status"] == "warn" and "linux/arm64 under emulation" in cpu["detail"]
+        assert res["ok"] and any("crates.io" in url for url in seen)
+    finally:
+        if old is None:
+            del os.environ[dh.PLATFORM_ENV]
+        else:
+            os.environ[dh.PLATFORM_ENV] = old
 
 
 def test_low_memory_only_warns():
@@ -374,7 +404,8 @@ def test_build_setup_check_action_emits_the_result():
 def test_docker_setup_stops_when_the_check_fails():
     """Docker setup stops when the check fails."""
     from agents import build_setup
-    from knowledge import docker_host, verify
+    from knowledge import verify
+    docker_host = dh
     status = _capture("build_status")
     blocked = _run(step="setup", docker=fake_docker(running=False))
     real = (pf.run_checks, verify.select_executor, verify.setup_build, docker_host.daemon_status)

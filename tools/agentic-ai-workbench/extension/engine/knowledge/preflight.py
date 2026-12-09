@@ -18,6 +18,7 @@ something is wrong, a one-line fix. A failed check stops a step only when
 that step needs it (`Check.needs`):
 
     Docker installed, running, building for x86-64   every Docker step
+    a CPU the nntrainer build can run on              every Docker step
     the git submodule the build uses                  every Docker step
     free disk (only when almost full)                 every Docker step
     the Python environment                            verify, run
@@ -50,6 +51,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
+from . import cpu_target
 from . import docker_host
 from . import verify  # verify imports this module too; both only use each other at call time
 
@@ -67,6 +69,7 @@ MIN_FREE_DISK_GB = 10             # below: warn
 CRITICAL_FREE_DISK_GB = 2         # below: fail
 PYTHON_MODULES = ("torch", "transformers", "huggingface_hub", "safetensors")
 X86 = ("x86_64", "amd64")
+ARM = ("aarch64", "arm64")
 HTTP_TIMEOUT = 6.0
 USER_AGENT = "nntrainer-workbench-check"
 # (id, label, url, what it is needed for)
@@ -89,6 +92,13 @@ NETWORK_TARGETS = (
         "https://huggingface.co/",
         "downloading model configs and weights",
     ),
+)
+# 64-bit ARM only: the tokenizer library is built from its Rust crate once.
+CRATES_TARGET = (
+    "net_crates_io",
+    "crates.io (Rust packages)",
+    "https://index.crates.io/config.json",
+    "building the tokenizer library on 64-bit ARM (once)",
 )
 CHECKOUT_HINT = (
     "Open the nntrainer folder in VS Code, or set aiCompilerWorkbench.nntrainerRepoPath to the "
@@ -265,6 +275,7 @@ def check_docker(root: Path, docker: DockerFn) -> Tuple[List[Check], dict]:
         for cid, label in (
             ("docker_running", "Docker running"),
             ("docker_cpu", "Docker CPU type"),
+            ("cpu", "CPU"),
             ("docker_memory", "Docker memory"),
             ("docker_disk", "Free disk in Docker"),
             ("docker_usage", "Workbench data in Docker"),
@@ -289,6 +300,7 @@ def check_docker(root: Path, docker: DockerFn) -> Tuple[List[Check], dict]:
         )
         for cid, label in (
             ("docker_cpu", "Docker CPU type"),
+            ("cpu", "CPU"),
             ("docker_memory", "Docker memory"),
             ("docker_disk", "Free disk in Docker"),
             ("docker_usage", "Workbench data in Docker"),
@@ -299,21 +311,8 @@ def check_docker(root: Path, docker: DockerFn) -> Tuple[List[Check], dict]:
     checks.append(Check("docker_running", "Docker running", "pass",
                         f"Docker {info.get('ServerVersion')} is running ({engine})"))
 
-    arch = str(info.get("Architecture") or "")
-    if arch.lower() in X86:
-        checks.append(Check("docker_cpu", "Docker CPU type", "pass", f"builds for {arch}"))
-    else:
-        checks.append(
-            Check(
-                "docker_cpu",
-                "Docker CPU type",
-                "fail",
-                f"Docker builds for {arch or 'an unknown CPU'}, not x86-64",
-                "The Docker build supports x86-64 computers only for now (Windows or Linux PCs); "
-                "ARM computers such as Apple Silicon Macs come later.",
-                DOCKER_STEPS,
-            )
-        )
+    checks.append(_docker_cpu(str(info.get("Architecture") or "")))
+    checks.append(check_cpu(root, docker))
 
     mem, cpus = int(info.get("MemTotal") or 0), int(info.get("NCPU") or 0)
     if not mem:
@@ -339,6 +338,93 @@ def check_docker(root: Path, docker: DockerFn) -> Tuple[List[Check], dict]:
     checks.append(_docker_disk(root, docker))
     checks.append(_docker_usage(root, docker))
     return checks, info
+
+
+# nntrainer's x86-simd option, for checkouts that do not have it yet.
+PATCH = "tools/agentic-ai-workbench/patches/0001-x86-build-without-avx2.patch"
+AVX2_PCS = ("Intel Core 4th generation (2013) or later, Core Ultra, AMD Ryzen or Intel"
+            " N100/N200")
+
+
+# pylint: disable-next=too-many-return-statements  # one per CPU kind
+def check_cpu(root: Path, docker: DockerFn) -> Check:
+    """The CPU the builds run on (cpu_target), and whether this checkout's
+    nntrainer can be built for it."""
+    label = "CPU"
+    info = docker_host.detect_cpu(root, docker)
+    if info is None:
+        return Check("cpu", label, "skip",
+                     "not read yet: it is checked once the Docker build image exists (Set Up"
+                     " Docker Build)")
+    model, target = info["model"] or "this CPU", info["target"]
+    lacks = cpu_target.missing_names(info)
+    if target == "x86-avx2":
+        return Check("cpu", label, "pass",
+                     f"{model}: AVX2, FMA and F16C (nntrainer's default x86 build)")
+    if target == "x86-generic":
+        if cpu_target.has_x86_option(root):
+            return Check("cpu", label, "pass",
+                         f"{model}: no {lacks}, so nntrainer is built with its generic x86 code"
+                         " (-Dx86-simd=none); models run slower than on a CPU with AVX2")
+        return Check(
+            "cpu", label, "fail",
+            f"{model} has no {lacks}, which this nntrainer checkout's x86 build always uses",
+            "Add nntrainer's x86-simd option to this checkout (in the checkout: git apply"
+            f" {PATCH}), then run Set Up Docker Build again: it builds with -Dx86-simd=none."
+            f" Or use a computer with AVX2: {AVX2_PCS}.",
+            DOCKER_STEPS,
+        )
+    if target == "arm64":
+        if not info["i8mm"]:
+            return Check(
+                "cpu", label, "warn",
+                f"{model}: NEON and dotprod but no i8mm; the workbench's FP32 models run,"
+                " nntrainer's quantized kernels (int4, Q4_0, Q8_0) need i8mm",
+                "Use FP32 models on this computer; a quantized one stops with \"Illegal"
+                " instruction\".",
+            )
+        return Check("cpu", label, "pass", f"{model}: NEON, dotprod and i8mm (nntrainer's"
+                     " aarch64 build)")
+    if info["arch"] in cpu_target.ARM_MACHINES:
+        what = f"{model} has no {lacks}, which nntrainer's 64-bit ARM build needs"
+    else:
+        what = f"{cpu_target.describe(info)}: nntrainer builds for x86-64 and 64-bit ARM only"
+    return Check(
+        "cpu", label, "fail", what,
+        f"Use a computer with an x86-64 CPU ({AVX2_PCS}, or older Intel/AMD) or a 64-bit ARM"
+        " CPU with dotprod (Snapdragon X, Apple M-series).",
+        DOCKER_STEPS,
+    )
+
+
+def _docker_cpu(arch: str) -> Check:
+    """The CPU type Docker builds for: x86-64 or 64-bit ARM, or another one
+    under emulation (WORKBENCH_DOCKER_PLATFORM)."""
+    label, plat = "Docker CPU type", docker_host.platform()
+    if plat:
+        return Check(
+            "docker_cpu", label, "warn",
+            f"Docker runs on {arch or 'an unknown CPU'}; the workbench builds for {plat} under"
+            f" emulation ({docker_host.PLATFORM_ENV}): every build and run is several times slower",
+            f"Unset {docker_host.PLATFORM_ENV} to build for this computer's own CPU.",
+        )
+    if arch.lower() in X86 + ARM:
+        return Check("docker_cpu", label, "pass", f"builds for {arch}")
+    return Check(
+        "docker_cpu", label, "fail",
+        f"Docker builds for {arch or 'an unknown CPU'}, not x86-64 or 64-bit ARM",
+        "The Docker build supports x86-64 and 64-bit ARM computers (Windows, Linux or macOS).",
+        DOCKER_STEPS,
+    )
+
+
+def builds_for_arm(info: dict) -> bool:
+    """True when the builds are for 64-bit ARM (Docker's own CPU, or the
+    platform set in WORKBENCH_DOCKER_PLATFORM)."""
+    plat = docker_host.platform()
+    if plat:
+        return "arm64" in plat or "aarch64" in plat
+    return str(info.get("Architecture") or "").lower() in ARM
 
 
 def _docker_usage(root: Path, docker: DockerFn) -> Check:
@@ -368,7 +454,7 @@ def _docker_usage(root: Path, docker: DockerFn) -> Check:
 def check_selftest(root: Path) -> Check:
     """The last Docker self-test (knowledge/selftest.py), if any."""
     label = "Docker self-test"
-    handle = root / "tools" / "agentic-ai-workbench" / "docker" / "selftest" / "result.json"
+    handle = root / "tools" / "agentic-ai-workbench" / docker_host.selftest_rel() / "result.json"
     try:
         data = json.loads(handle.read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -474,14 +560,15 @@ def check_proxy(info: dict, env: Optional[Dict[str, str]] = None) -> Check:
     return Check("proxy", "Proxy", "pass", "; ".join(parts))
 
 
-def check_network(http_get: HttpFn, image_built: bool) -> List[Check]:
-    """Check that the sites the build downloads from can be reached."""
+def check_network(http_get: HttpFn, image_built: bool, arm: bool = False) -> List[Check]:
+    """Check that the sites the build downloads from can be reached (crates.io
+    too when the builds are for 64-bit ARM)."""
     def one(target):
         cid, label, url, purpose = target
         status, reason = http_get(url, HTTP_TIMEOUT)
         later = (
             " (only needed when the image is rebuilt)"
-            if image_built and cid != "net_hugging_face"
+            if image_built and cid not in ("net_hugging_face", "net_crates_io")
             else ""
         )
         if status is None:
@@ -504,8 +591,9 @@ def check_network(http_get: HttpFn, image_built: bool) -> List[Check]:
             return Check(cid, label, "warn", f"answered with HTTP {status}" + later,
                          f"Needed for {purpose}: try again later.")
         return Check(cid, label, "pass", "reachable")
-    with ThreadPoolExecutor(max_workers=len(NETWORK_TARGETS)) as pool:
-        return list(pool.map(one, NETWORK_TARGETS))
+    targets = NETWORK_TARGETS + ((CRATES_TARGET,) if arm else ())
+    with ThreadPoolExecutor(max_workers=len(targets)) as pool:
+        return list(pool.map(one, targets))
 
 
 # --------------------------------------------------------------------- run
@@ -543,7 +631,7 @@ def run_checks(
             and docker(["image", "inspect", "--format", "{{.Id}}", docker_host.image_tag()], 20)[0]
             == 0
         )
-        checks += check_network(http_get, built)
+        checks += check_network(http_get, built, builds_for_arm(info))
 
     blocking = [c for c in checks if c.blocks(step)]
     counts = {s: sum(1 for c in checks if c.status == s) for s in ("pass", "warn", "fail", "skip")}
