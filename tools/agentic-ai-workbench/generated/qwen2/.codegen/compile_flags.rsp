@@ -1,0 +1,100 @@
+"/Ic:\Users\Prachi Thakur\Downloads\nntrainer\tools\agentic-ai-workbench\generated\qwen2"
+/nologo
+"-IC:\Users\Prachi Thakur\Downloads\nntrainer\tools\agentic-ai-workbench\nb\Applications\CausalLM\libcausallm.a.p"
+"-IC:\Users\Prachi Thakur\Downloads\nntrainer\tools\agentic-ai-workbench\nb\Applications\CausalLM"
+"-IC:\Users\Prachi Thakur\Downloads\nntrainer\Applications\CausalLM"
+"-IC:\Users\Prachi Thakur\Downloads\nntrainer\tools\agentic-ai-workbench\nb\Applications\CausalLM\models"
+"-IC:\Users\Prachi Thakur\Downloads\nntrainer\Applications\CausalLM\models"
+"-IC:\Users\Prachi Thakur\Downloads\nntrainer\tools\agentic-ai-workbench\nb\Applications\CausalLM\models\deberta_v2"
+"-IC:\Users\Prachi Thakur\Downloads\nntrainer\Applications\CausalLM\models\deberta_v2"
+"-IC:\Users\Prachi Thakur\Downloads\nntrainer\tools\agentic-ai-workbench\nb\Applications\CausalLM\models\gpt_oss"
+"-IC:\Users\Prachi Thakur\Downloads\nntrainer\Applications\CausalLM\models\gpt_oss"
+"-IC:\Users\Prachi Thakur\Downloads\nntrainer\tools\agentic-ai-workbench\nb\Applications\CausalLM\models\qwen2"
+"-IC:\Users\Prachi Thakur\Downloads\nntrainer\Applications\CausalLM\models\qwen2"
+"-IC:\Users\Prachi Thakur\Downloads\nntrainer\tools\agentic-ai-workbench\nb\Applications\CausalLM\models\qwen3"
+"-IC:\Users\Prachi Thakur\Downloads\nntrainer\Applications\CausalLM\models\qwen3"
+"-IC:\Users\Prachi Thakur\Downloads\nntrainer\tools\agentic-ai-workbench\nb\Applications\CausalLM\models\qwen3_moe"
+"-IC:\Users\Prachi Thakur\Downloads\nntrainer\Applications\CausalLM\models\qwen3_moe"
+"-IC:\Users\Prachi Thakur\Downloads\nntrainer\tools\agentic-ai-workbench\nb\Applications\CausalLM\models\qwen3_slim_moe"
+"-IC:\Users\Prachi Thakur\Downloads\nntrainer\Applications\CausalLM\models\qwen3_slim_moe"
+"-IC:\Users\Prachi Thakur\Downloads\nntrainer\tools\agentic-ai-workbench\nb\Applications\CausalLM\models\gemma3"
+"-IC:\Users\Prachi Thakur\Downloads\nntrainer\Applications\CausalLM\models\gemma3"
+"-IC:\Users\Prachi Thakur\Downloads\nntrainer\tools\agentic-ai-workbench\nb\Applications\CausalLM\models\gemma4"
+"-IC:\Users\Prachi Thakur\Downloads\nntrainer\Applications\CausalLM\models\gemma4"
+"-IC:\Users\Prachi Thakur\Downloads\nntrainer\tools\agentic-ai-workbench\nb\Applications\CausalLM\models\lfm2"
+"-IC:\Users\Prachi Thakur\Downloads\nntrainer\Applications\CausalLM\models\lfm2"
+"-IC:\Users\Prachi Thakur\Downloads\nntrainer\Applications\CausalLM\third_party\minja\include"
+"-IC:\Users\Prachi Thakur\Downloads\nntrainer\Applications\CausalLM\third_party"
+"-IC:\Users\Prachi Thakur\Downloads\nntrainer\tools\agentic-ai-workbench\nb\nntrainer"
+"-IC:\Users\Prachi Thakur\Downloads\nntrainer\nntrainer"
+"-IC:\Users\Prachi Thakur\Downloads\nntrainer\tools\agentic-ai-workbench\nb\api"
+"-IC:\Users\Prachi Thakur\Downloads\nntrainer\api"
+"-IC:\Users\Prachi Thakur\Downloads\nntrainer\api\ccapi\include"
+"-IC:\Users\Prachi Thakur\Downloads\nntrainer\tools\agentic-ai-workbench\nb\nntrainer\compiler"
+"-IC:\Users\Prachi Thakur\Downloads\nntrainer\nntrainer\compiler"
+"-IC:\Users\Prachi Thakur\Downloads\nntrainer\tools\agentic-ai-workbench\nb\nntrainer\schema"
+"-IC:\Users\Prachi Thakur\Downloads\nntrainer\nntrainer\schema"
+"-IC:\Users\Prachi Thakur\Downloads\nntrainer\tools\agentic-ai-workbench\nb\nntrainer\dataset"
+"-IC:\Users\Prachi Thakur\Downloads\nntrainer\nntrainer\dataset"
+"-IC:\Users\Prachi Thakur\Downloads\nntrainer\tools\agentic-ai-workbench\nb\nntrainer\layers\loss"
+"-IC:\Users\Prachi Thakur\Downloads\nntrainer\nntrainer\layers\loss"
+"-IC:\Users\Prachi Thakur\Downloads\nntrainer\tools\agentic-ai-workbench\nb\nntrainer\layers"
+"-IC:\Users\Prachi Thakur\Downloads\nntrainer\nntrainer\layers"
+"-IC:\Users\Prachi Thakur\Downloads\nntrainer\tools\agentic-ai-workbench\nb\nntrainer\models"
+"-IC:\Users\Prachi Thakur\Downloads\nntrainer\nntrainer\models"
+"-IC:\Users\Prachi Thakur\Downloads\nntrainer\tools\agentic-ai-workbench\nb\nntrainer\optimizers"
+"-IC:\Users\Prachi Thakur\Downloads\nntrainer\nntrainer\optimizers"
+"-IC:\Users\Prachi Thakur\Downloads\nntrainer\tools\agentic-ai-workbench\nb\nntrainer\tensor\cpu_backend\fallback"
+"-IC:\Users\Prachi Thakur\Downloads\nntrainer\nntrainer\tensor\cpu_backend\fallback"
+"-IC:\Users\Prachi Thakur\Downloads\nntrainer\tools\agentic-ai-workbench\nb\nntrainer\tensor\cpu_backend\ggml_interface\nntr_ggml_impl"
+"-IC:\Users\Prachi Thakur\Downloads\nntrainer\nntrainer\tensor\cpu_backend\ggml_interface\nntr_ggml_impl"
+"-IC:\Users\Prachi Thakur\Downloads\nntrainer\tools\agentic-ai-workbench\nb\nntrainer\tensor\cpu_backend\ggml_interface"
+"-IC:\Users\Prachi Thakur\Downloads\nntrainer\nntrainer\tensor\cpu_backend\ggml_interface"
+"-IC:\Users\Prachi Thakur\Downloads\nntrainer\tools\agentic-ai-workbench\nb\nntrainer\tensor\cpu_backend\cblas_interface"
+"-IC:\Users\Prachi Thakur\Downloads\nntrainer\nntrainer\tensor\cpu_backend\cblas_interface"
+"-IC:\Users\Prachi Thakur\Downloads\nntrainer\tools\agentic-ai-workbench\nb\nntrainer\tensor\cpu_backend\x86"
+"-IC:\Users\Prachi Thakur\Downloads\nntrainer\nntrainer\tensor\cpu_backend\x86"
+"-IC:\Users\Prachi Thakur\Downloads\nntrainer\tools\agentic-ai-workbench\nb\nntrainer\tensor\cpu_backend"
+"-IC:\Users\Prachi Thakur\Downloads\nntrainer\nntrainer\tensor\cpu_backend"
+"-IC:\Users\Prachi Thakur\Downloads\nntrainer\tools\agentic-ai-workbench\nb\nntrainer\tensor"
+"-IC:\Users\Prachi Thakur\Downloads\nntrainer\nntrainer\tensor"
+"-IC:\Users\Prachi Thakur\Downloads\nntrainer\tools\agentic-ai-workbench\nb\nntrainer\utils"
+"-IC:\Users\Prachi Thakur\Downloads\nntrainer\nntrainer\utils"
+"-IC:\Users\Prachi Thakur\Downloads\nntrainer\tools\agentic-ai-workbench\nb\nntrainer\utils\ddtree"
+"-IC:\Users\Prachi Thakur\Downloads\nntrainer\nntrainer\utils\ddtree"
+"-IC:\Users\Prachi Thakur\Downloads\nntrainer\tools\agentic-ai-workbench\nb\nntrainer\graph"
+"-IC:\Users\Prachi Thakur\Downloads\nntrainer\nntrainer\graph"
+"-IC:\Users\Prachi Thakur\Downloads\nntrainer\subprojects\OpenBLAS"
+"-IC:\Users\Prachi Thakur\Downloads\nntrainer\nntrainer-windows-resource\x64\OpenBLAS"
+"-IC:\Users\Prachi Thakur\Downloads\nntrainer\subprojects\iniparser\src"
+"-IC:\Users\Prachi Thakur\Downloads\nntrainer\tools\agentic-ai-workbench\nb\subprojects\iniparser\__CMake_build"
+"-IC:\Users\Prachi Thakur\Downloads\nntrainer\subprojects\iniparser\__CMake_build"
+"-IC:\Users\Prachi Thakur\Downloads\nntrainer\tools\agentic-ai-workbench\nb\subprojects\iniparser"
+"-IC:\Users\Prachi Thakur\Downloads\nntrainer\subprojects\iniparser"
+"-IC:\Users\Prachi Thakur\Downloads\nntrainer\tools\agentic-ai-workbench\nb\Applications\CausalLM\layers"
+"-IC:\Users\Prachi Thakur\Downloads\nntrainer\Applications\CausalLM\layers"
+"-IC:\Users\Prachi Thakur\Downloads\nntrainer\tools\agentic-ai-workbench\nb"
+/utf-8
+/Zc:__cplusplus
+/EHsc
+/std:c++20
+/permissive-
+-DVERSION=\
+-DVERSION_MAJOR=0
+-DVERSION_MINOR=6
+-DVERSION_MICRO=0
+-DENABLE_TRANSFORMER=1
+/arch:AVX2
+-DMIN_CPP_VERSION=201703L
+-DMMAP_READ=1
+-DKERNEL_CACHE=0
+-DUSE_MMAP=1
+-DOPENCL_KERNEL_PATH=nntrainer_opencl_kernels
+-DML_API_COMMON=0
+-DUSE_BLAS=1
+-DBLAS_NUM_THREADS=1
+-DHGEMM_EXPERIMENTAL_KERNEL=false
+-DNNTR_NUM_THREADS=4
+-D__LOGGING__=1
+-DREDUCE_TOLERANCE=1
+-DNNTRAINER_CONF_PATH=\

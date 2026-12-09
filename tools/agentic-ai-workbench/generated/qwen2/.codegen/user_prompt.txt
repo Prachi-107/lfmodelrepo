@@ -1,0 +1,1688 @@
+# Task
+Generate nntrainer CausalLM code for `Qwen/Qwen2.5-0.5B-Instruct` (Qwen2ForCausalLM).
+Return: qwen2_workbench_causallm.h, qwen2_workbench_causallm.cpp (plus new layer files only if a new layer is truly needed).
+Classes: Qwen2WorkbenchTransformer and Qwen2WorkbenchCausalLM (registered as "Qwen2ForCausalLM" by separate glue code you do not write).
+
+# Plan -- follow it exactly
+
+## constructModel: INHERIT
+Do not override constructModel. The base implementation (hook:CausalLM::constructModel, verified) already implements: Stack of causal decoder layers, Token embedding, Final RMSNorm, LM head tied to the embedding.
+
+## createTransformerDecoderBlock: INHERIT
+Do not override createTransformerDecoderBlock. The base implementation (hook:Transformer::createTransformerDecoderBlock, verified) already implements: Pre-norm block (norm before attention and before MLP).
+
+## createAttention: COPY
+Override createAttention with exactly this verified code from Qwen2Transformer (change only the class qualifier to the class you put it in). It implements: Multi-head / grouped-query attention with separate Q, K, V, O, Bias on Q, K and V projections, Standard RoPE (no scaling).
+```cpp
+Tensor Qwen2Transformer::createAttention(const int layer_id, int seq_len,
+                                         int n_heads, int head_dim,
+                                         Tensor query, Tensor key,
+                                         Tensor value) {
+
+  // Q layer (qwen2 uses bias on Q/K/V)
+  LayerHandle wq(createLayer(
+    "fully_connected",
+    {withKey("name", "layer" + std::to_string(layer_id) + "_wq"),
+     withKey("unit", head_dim * n_heads), withKey("disable_bias", "false"),
+     withKey("weight_initializer", "ones")}));
+  Tensor q = wq(query);
+
+  // K layer
+  LayerHandle wk(createLayer(
+    "fully_connected",
+    {withKey("name", "layer" + std::to_string(layer_id) + "_wk"),
+     withKey("unit", head_dim * n_heads / GQA_SIZE),
+     withKey("disable_bias", "false"), withKey("weight_initializer", "ones")}));
+  Tensor k = wk(key);
+
+  // V layer
+  LayerHandle wv(createLayer(
+    "fully_connected",
+    {withKey("name", "layer" + std::to_string(layer_id) + "_wv"),
+     withKey("unit", head_dim * n_heads / GQA_SIZE),
+     withKey("disable_bias", "false"), withKey("weight_initializer", "ones")}));
+  Tensor v = wv(value);
+
+  // External KV cache placeholders (per-layer). Storage is owned by the host
+  // (KVCacheManager) and bound at runtime via setExternalTensors.
+  auto [cache_k, cache_v] = createKVCachePlaceholders(layer_id, n_heads);
+
+  // Attention core layer
+  LayerHandle mha(createLayer(
+    "mha_core",
+    {withKey("name", "layer" + std::to_string(layer_id) + "_attention"),
+     withKey("num_heads", n_heads), withKey("num_heads_kv", n_heads / GQA_SIZE),
+     withKey("max_timestep", std::to_string(MAX_SEQ_LEN)),
+     withKey("sliding_window", SLIDING_WINDOW),
+     withKey("rope_theta", ROPE_THETA),
+     withKey("max_position_embeddings", MAX_POSITION_EMBEDDINGS),
+     withKey("max_new_tokens", std::to_string(NUM_TO_GENERATE)),
+     withKey("is_causal", IS_CAUSAL ? "true" : "false")}));
+  Tensor a = mha({q, k, v, cache_k, cache_v});
+
+  // O layer
+  LayerHandle wo(createLayer(
+    "fully_connected",
+    {withKey("name", "layer" + std::to_string(layer_id) + "_attention_out"),
+     withKey("unit", DIM), withKey("disable_bias", "true"),
+     withKey("weight_initializer", "ones")}));
+  return wo(a);
+}
+```
+Members and layer registrations this code relies on, from Qwen2Transformer's model (declare/initialise/register what it needs):
+### models/qwen2/qwen2_causallm.cpp
+```cpp
+// SPDX-License-Identifier: Apache-2.0
+/**
+ * Copyright (C) 2026 Seunghui Lee <shsh1004.lee@samsung.com>
+ *
+ * @file   qwen2_causallm.h
+ * @date   6 January 2026
+ * @brief  This defines a qwen2 causal language model.
+ * @see    https://github.com/nntrainer/nntrainer
+ * @author Seunghui Lee <shsh1004.lee@samsung.com>
+ * @bug    No known bugs except for NYI items
+ */
+#include <llm_util.hpp>
+#include <model.h>
+#include <qwen2_causallm.h>
+
+#include <app_context.h>
+#include <engine.h>
+#include <reshaped_rms_norm.h>
+
+namespace causallm {
+
+Tensor Qwen2Transformer::createAttention(const int layer_id, int seq_len,
+                                         int n_heads, int head_dim,
+                                         Tensor query, Tensor key,
+                                         Tensor value) {
+
+  // Q layer (qwen2 uses bias on Q/K/V)
+  LayerHandle wq(createLayer(
+    "fully_connected",
+    {withKey("name", "layer" + std::to_string(layer_id) + "_wq"),
+     withKey("unit", head_dim * n_heads), withKey("disable_bias", "false"),
+     withKey("weight_initializer", "ones")}));
+  Tensor q = wq(query);
+
+  // K layer
+  LayerHandle wk(createLayer(
+    "fully_connected",
+    {withKey("name", "layer" + std::to_string(layer_id) + "_wk"),
+     withKey("unit", head_dim * n_heads / GQA_SIZE),
+     withKey("disable_bias", "false"), withKey("weight_initializer", "ones")}));
+  Tensor k = wk(key);
+
+  // V layer
+  LayerHandle wv(createLayer(
+    "fully_connected",
+    {withKey("name", "layer" + std::to_string(layer_id) + "_wv"),
+     withKey("unit", head_dim * n_heads / GQA_SIZE),
+     withKey("disable_bias", "false"), withKey("weight_initializer", "ones")}));
+  Tensor v = wv(value);
+
+  // External KV cache placeholders (per-layer). Storage is owned by the host
+  // (KVCacheManager) and bound at runtime via setExternalTensors.
+  auto [cache_k, cache_v] = createKVCachePlaceholders(layer_id, n_heads);
+
+  // Attention core layer
+  LayerHandle mha(createLayer(
+    "mha_core",
+    {withKey("name", "layer" + std::to_string(layer_id) + "_attention"),
+     withKey("num_heads", n_heads), withKey("num_heads_kv", n_heads / GQA_SIZE),
+     withKey("max_timestep", std::to_string(MAX_SEQ_LEN)),
+     withKey("sliding_window", SLIDING_WINDOW),
+     withKey("rope_theta", ROPE_THETA),
+     withKey("max_position_embeddings", MAX_POSITION_EMBEDDINGS),
+     withKey("max_new_tokens", std::to_string(NUM_TO_GENERATE)),
+     withKey("is_causal", IS_CAUSAL ? "true" : "false")}));
+  Tensor a = mha({q, k, v, cache_k, cache_v});
+
+  // O layer
+  LayerHandle wo(createLayer(
+    "fully_connected",
+    {withKey("name", "layer" + std::to_string(layer_id) + "_attention_out"),
+     withKey("unit", DIM), withKey("disable_bias", "true"),
+     withKey("weight_initializer", "ones")}));
+  return wo(a);
+}
+
+} // namespace causallm
+```
+### models/qwen2/qwen2_causallm.h
+```cpp
+// SPDX-License-Identifier: Apache-2.0
+/**
+ * Copyright (C) 2026 Seunghui Lee <shsh1004.lee@samsung.com>
+ *
+ * @file   qwen2_causallm.h
+ * @brief  Qwen2 causal language model implementation.
+ * @date   6 January 2026
+ * @see    https://github.com/nntrainer/nntrainer
+ * @author Seunghui Lee <shsh1004.lee@samsung.com>
+ * @bug    No known bugs except for NYI items
+ * @note   Please refer to the following code :
+ *  https://github.com/huggingface/transformers/blob/v4.37.0/src/transformers/models/qwen2/modeling_qwen2.py
+ */
+
+#ifndef __QWEN2_CAUSAL_LM_H__
+#define __QWEN2_CAUSAL_LM_H__
+
+#include <causal_lm.h>
+
+namespace causallm {
+
+/**
+ * @brief Qwen2Transformer class
+ */
+class Qwen2Transformer : virtual public Transformer {
+
+public:
+  static constexpr const char *architectures = "Qwen2Transformer";
+
+  Qwen2Transformer(json &cfg, json &generation_cfg, json &nntr_cfg) :
+    Transformer(cfg, generation_cfg, nntr_cfg) {}
+
+  virtual ~Qwen2Transformer() = default;
+
+  Tensor createAttention(const int layer_id, int seq_len, int n_heads,
+                         int head_dim, Tensor query, Tensor key,
+                         Tensor value) override;
+};
+
+/**
+ * @brief Qwen2CausalLM class
+ */
+class Qwen2CausalLM : public CausalLM, public Qwen2Transformer {
+
+public:
+  static constexpr const char *architectures = "Qwen2CausalLM";
+
+  Qwen2CausalLM(json &cfg, json &generation_cfg, json &nntr_cfg) :
+    Transformer(cfg, generation_cfg, nntr_cfg, ModelType::CAUSALLM),
+    CausalLM(cfg, generation_cfg, nntr_cfg),
+    Qwen2Transformer(cfg, generation_cfg, nntr_cfg) {}
+
+  virtual ~Qwen2CausalLM() = default;
+};
+} // namespace causallm
+
+#endif /* __QWEN2_CAUSAL_LM_H__*/
+```
+### models/qwen2/qwen2_embedding.cpp
+```cpp
+// SPDX-License-Identifier: Apache-2.0
+/**
+ * Copyright (C) 2026 Seunghui Lee <shsh1004.lee@samsung.com>
+ *
+ * @file   qwen2_embedding.cpp
+ * @date   14 January 2026
+ * @see    https://github.com/nntrainer/nntrainer
+ * @author Seunghui Lee <shsh1004.lee@samsung.com>
+ * @bug    No known bugs except for NYI items
+ * @brief   This file defines Qwen2 Embedding model
+ */
+#include "qwen2_embedding.h"
+
+namespace causallm {} // namespace causallm
+```
+### models/qwen2/qwen2_embedding.h
+```cpp
+// SPDX-License-Identifier: Apache-2.0
+/**
+ * Copyright (C) 2026 Seunghui Lee <shsh1004.lee@samsung.com>
+ *
+ * @file   qwen2_embedding.h
+ * @brief  Qwen2-based embedding model.
+ * @date   14 January 2026
+ * @see    https://github.com/nntrainer/nntrainer
+ * @author Seunghui Lee <shsh1004.lee@samsung.com>
+ * @bug    No known bugs except for NYI items
+ * @note   This qwen2_embedding.h constructs a class for Qwen2-based Embedding
+ * model.
+ */
+#ifndef __QWEN2_EMBEDDING_H__
+#define __QWEN2_EMBEDDING_H__
+
+#include <qwen2_causallm.h>
+#include <sentence_transformer.h>
+
+namespace causallm {
+
+/**
+ * @brief Qwen2Embedding class
+ */
+class Qwen2Embedding : public SentenceTransformer, public Qwen2Transformer {
+
+public:
+  Qwen2Embedding(json &cfg, json &generation_cfg, json &nntr_cfg) :
+    Transformer(cfg, generation_cfg, nntr_cfg, ModelType::EMBEDDING),
+    SentenceTransformer(cfg, generation_cfg, nntr_cfg),
+    Qwen2Transformer(cfg, generation_cfg, nntr_cfg) {}
+
+  virtual ~Qwen2Embedding() {}
+};
+
+} // namespace causallm
+
+#endif /* __QWEN2_EMBEDDING_H__ */
+```
+
+## createMlp: INHERIT
+Do not override createMlp. The base implementation (hook:Transformer::createMlp, verified) already implements: Gated MLP with SiLU (SwiGLU).
+
+# Weight converter
+Do not write one: converter:res/qwen2/qwen2-0.5b/weight_converter.py (verified) is used. Create layers in the order it writes tensors:
+```python
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (C) 2026 Seunghui Lee <shsh1004.lee@samsung.com>
+
+# @file weight_converter.py
+# @brief weight conversion script for qwen2 model
+# @author Seunghui Lee <shsh1004.lee@samsung.com>
+
+import argparse
+import json
+import struct
+
+import numpy as np
+import torch
+from transformers import AutoConfig, AutoModelForCausalLM
+
+
+SAFETENSORS_DTYPE_MAP = {
+    "float32": "F32",
+}
+
+
+def tensor_to_numpy(tensor, dtype, transpose=False):
+    """Convert torch tensor to contiguous numpy array."""
+    if transpose:
+        tensor = tensor.permute(1, 0)
+
+    return np.ascontiguousarray(tensor.detach().cpu().numpy().astype(dtype))
+
+
+def get_tie_word_embeddings(config):
+    """Return whether the model uses tied word embeddings."""
+    return getattr(config, "tie_word_embeddings", True)
+
+
+def get_safetensors_output_name(output_name):
+    """Return safetensors output path based on the given output name."""
+    if output_name.endswith(".bin"):
+        return output_name[:-4] + ".safetensors"
+
+    if output_name.endswith(".safetensors"):
+        return output_name
+
+    return output_name + ".safetensors"
+
+
+def save_qwen2_for_nntrainer(
+    params,
+    n_layers,
+    dtype,
+    file,
+    tie_word_embeddings=True,
+):
+    """Convert and save weights as nntrainer binary format for Qwen2 model."""
+
+    def save_weight(tensor, transpose=False):
+        arr = tensor_to_numpy(tensor, dtype, transpose=transpose)
+        arr.tofile(file)
+
+    def save_projection(layer_name, proj_name):
+        """Save projection weight.
+
+        If LoRA weights exist, save base, LoRA A, and LoRA B weights in order.
+        """
+        base_key = f"{layer_name}{proj_name}.base_layer.weight"
+        weight_key = f"{layer_name}{proj_name}.weight"
+        lora_a_key = f"{layer_name}{proj_name}.lora_A.default.weight"
+        lora_b_key = f"{layer_name}{proj_name}.lora_B.default.weight"
+
+        if lora_a_key in params:
+            save_weight(params[base_key], transpose=True)
+            save_weight(params[lora_a_key], transpose=True)
+            save_weight(params[lora_b_key], transpose=True)
+            return
+
+        save_weight(params[weight_key], transpose=True)
+
+    def save_attention(layer_name):
+        """Save attention layer weights (Qwen2 uses bias on Q/K/V)."""
+        save_weight(params[f"{layer_name}input_layernorm.weight"])
+
+        for proj in ["q_proj", "k_proj", "v_proj", "o_proj"]:
+            save_projection(layer_name, f"self_attn.{proj}")
+
+            bias_key = f"{layer_name}self_attn.{proj}.bias"
+            if bias_key in params:
+                save_weight(params[bias_key])
+
+    def save_feed_forward(layer_name):
+        """Save feed-forward layer weights."""
+        save_weight(params[f"{layer_name}post_attention_layernorm.weight"])
+
+        # nntrainer stores MLP weights in up, gate, down order (see
+        # Transformer::createMlp in models/transformer.cpp).
+        for proj in ["up_proj", "gate_proj", "down_proj"]:
+            save_projection(layer_name, f"mlp.{proj}")
+
+    save_weight(params["model.embed_tokens.weight"])
+
+    for layer_idx in range(n_layers):
+        layer_prefix = f"model.layers.{layer_idx}."
+        save_attention(layer_prefix)
+        save_feed_forward(layer_prefix)
+
+    save_weight(params["model.norm.weight"])
+
+    # Qwen2 uses tied word embeddings; lm_head shares model.embed_tokens.weight,
+    # so no separate lm_head weight is written.
+    if not tie_word_embeddings:
+        save_weight(params["lm_head.weight"], transpose=True)
+
+
+def collect_qwen2_for_nntrainer(
+    params,
+    n_layers,
+    dtype,
+    tie_word_embeddings=True,
+):
+    """Collect weights as ordered (nntrainer_name, ndarray) pairs."""
+    weights = []
+
+    def add(name, tensor, transpose=False):
+        arr = tensor_to_numpy(tensor, dtype, transpose=transpose)
+        weights.append((name, arr))
+
+    def add_projection(nntr_name, layer_name, proj_name):
+        """Add projection weight for safetensors export.
+
+        Note: this safetensors path exports the main projection weight only.
+        """
+        base_key = f"{layer_name}{proj_name}.base_layer.weight"
+        weight_key = f"{layer_name}{proj_name}.weight"
+        lora_a_key = f"{layer_name}{proj_name}.lora_A.default.weight"
+
+        if lora_a_key in params:
+            add(nntr_name, params[base_key], transpose=True)
+            return
+
+        add(nntr_name, params[weight_key], transpose=True)
+
+    add("embedding0:Embedding", params["model.embed_tokens.weight"])
+
+    for layer_idx in range(n_layers):
+        hf_prefix = f"model.layers.{layer_idx}."
+        nntr_prefix = f"layer{layer_idx}"
+
+        add(
+            f"{nntr_prefix}_attention_norm:gamma",
+            params[f"{hf_prefix}input_layernorm.weight"],
+        )
+
+        for proj, nntr in [("q_proj", "wq"), ("k_proj", "wk"), ("v_proj", "wv")]:
+            add_projection(
+                f"{nntr_prefix}_{nntr}:weight",
+                hf_prefix,
+                f"self_attn.{proj}",
+            )
+            bias_key = f"{hf_prefix}self_attn.{proj}.bias"
+            if bias_key in params:
+                add(f"{nntr_prefix}_{nntr}:bias", params[bias_key])
+
+        add_projection(
+            f"{nntr_prefix}_attention_out:weight",
+            hf_prefix,
+            "self_attn.o_proj",
+        )
+
+        add(
+            f"{nntr_prefix}_ffn_norm:gamma",
+            params[f"{hf_prefix}post_attention_layernorm.weight"],
+        )
+
+        add_projection(
+            f"{nntr_prefix}_ffn_up:weight",
+            hf_prefix,
+            "mlp.up_proj",
+        )
+        add_projection(
+            f"{nntr_prefix}_ffn_gate:weight",
+            hf_prefix,
+            "mlp.gate_proj",
+        )
+        add_projection(
+            f"{nntr_prefix}_ffn_down:weight",
+            hf_prefix,
+            "mlp.down_proj",
+        )
+
+    add("output_norm:gamma", params["model.norm.weight"])
+
+    if not tie_word_embeddings:
+        add(
+            "output_of_causallm:weight",
+            params["lm_head.weight"],
+            transpose=True,
+        )
+
+    return weights
+
+
+def save_safetensors(weights, output_path, dtype):
+    """Write weights to a safetensors file."""
+    if dtype not in SAFETENSORS_DTYPE_MAP:
+        raise ValueError(f"Unsupported safetensors dtype: {dtype}")
+
+    safetensors_dtype = SAFETENSORS_DTYPE_MAP[dtype]
+    metadata = {"format": "pt"}
+
+    offset = 0
+    tensor_meta = {}
+    raw_buffers = []
+
+    for name, arr in weights:
+        if not arr.flags["C_CONTIGUOUS"]:
+            arr = np.ascontiguousarray(arr)
+
+        nbytes = arr.nbytes
+        tensor_meta[name] = {
+            "dtype": safetensors_dtype,
+            "shape": list(arr.shape),
+            "data_offsets": [offset, offset + nbytes],
+        }
+
+        raw_buffers.append(arr.tobytes(order="C"))
+        offset += nbytes
+
+    header = {"__metadata__": metadata}
+    header.update(tensor_meta)
+
+    header_bytes = json.dumps(header, separators=(",", ":")).encode("utf-8")
+    pad = (8 - len(header_bytes) % 8) % 8
+    header_bytes += b" " * pad
+
+    with open(output_path, "wb") as output_file:
+        output_file.write(struct.pack("<Q", len(header_bytes)))
+        output_file.write(header_bytes)
+
+        for buffer in raw_buffers:
+            output_file.write(buffer)
+
+    print(f"Saved safetensors: {output_path}")
+    print(f"Tensor data size: {offset / 1e9:.2f} GB")
+
+
+def parse_args():
+    """Parse command line arguments."""
+    parser = argparse.ArgumentParser()
+    parser.add_argument(
+        "--model_path",
+        type=str,
+        default="Qwen/Qwen2-0.5B",
+        help="Hugging Face model path or local model directory",
+    )
+    parser.add_argument(
+        "--output_name",
+        type=str,
+        default="./nntr_qwen2_0.5b_fp32.bin",
+        help="Output weight file path",
+    )
+    parser.add_argument(
+        "--data_type",
+        type=str,
+        default="float32",
+        choices=["float32"],
+        help="Output data type",
+    )
+    parser.add_argument(
+        "--safetensors",
+        action="store_true",
+        help="Save weights in safetensors format instead of binary format",
+    )
+
+    return parser.parse_args()
+
+
+def main():
+    """Convert Qwen2 Hugging Face weights to nntrainer weight format."""
+    args = parse_args()
+
+    config = AutoConfig.from_pretrained(args.model_path)
+    model = AutoModelForCausalLM.from_pretrained(
+        args.model_path,
+        torch_dtype=torch.float32,
+        trust_remote_code=True,
+    )
+    model.eval()
+
+    tie_word_embeddings = get_tie_word_embeddings(config)
+    print(f"tie_word_embeddings: {tie_word_embeddings}")
+
+    params = model.state_dict()
+
+    if args.safetensors:
+        output_name = get_safetensors_output_name(args.output_name)
+
+        weights = collect_qwen2_for_nntrainer(
+            params,
+            config.num_hidden_layers,
+            args.data_type,
+            tie_word_embeddings=tie_word_embeddings,
+        )
+
+        save_safetensors(weights, output_name, args.data_type)
+        return
+
+    with open(args.output_name, "wb") as output_file:
+        save_qwen2_for_nntrainer(
+            params,
+            config.num_hidden_layers,
+            args.data_type,
+            output_file,
+            tie_word_embeddings=tie_word_embeddings,
+        )
+
+    print(f"Saved binary: {args.output_name}")
+
+
+if __name__ == "__main__":
+    main()
+```
+
+# Hugging Face reference implementation
+### Qwen2DecoderLayer
+```python
+class Qwen2DecoderLayer(GradientCheckpointingLayer):
+    def __init__(self, config: Qwen2Config, layer_idx: int):
+        super().__init__()
+        self.hidden_size = config.hidden_size
+
+        self.self_attn = Qwen2Attention(config=config, layer_idx=layer_idx)
+
+        self.mlp = Qwen2MLP(config)
+        self.input_layernorm = Qwen2RMSNorm(config.hidden_size, eps=config.rms_norm_eps)
+        self.post_attention_layernorm = Qwen2RMSNorm(config.hidden_size, eps=config.rms_norm_eps)
+
+    def forward(
+        self,
+        hidden_states: torch.Tensor,
+        attention_mask: torch.Tensor | None = None,
+        position_ids: torch.LongTensor | None = None,
+        past_key_values: Cache | None = None,
+        use_cache: bool | None = False,
+        position_embeddings: tuple[torch.Tensor, torch.Tensor] | None = None,
+        **kwargs: Unpack[TransformersKwargs],
+    ) -> torch.Tensor:
+        residual = hidden_states
+        hidden_states = self.input_layernorm(hidden_states)
+        # Self Attention
+        hidden_states, _ = self.self_attn(
+            hidden_states=hidden_states,
+            attention_mask=attention_mask,
+            position_ids=position_ids,
+            past_key_values=past_key_values,
+            use_cache=use_cache,
+            position_embeddings=position_embeddings,
+            **kwargs,
+        )
+        hidden_states = residual + hidden_states
+
+        # Fully Connected
+        residual = hidden_states
+        hidden_states = self.post_attention_layernorm(hidden_states)
+        hidden_states = self.mlp(hidden_states)
+        hidden_states = residual + hidden_states
+        return hidden_states
+```
+### Qwen2Attention
+```python
+@use_kernelized_func(apply_rotary_pos_emb)
+class Qwen2Attention(nn.Module):
+    """Multi-headed attention from 'Attention Is All You Need' paper"""
+
+    def __init__(self, config: Qwen2Config, layer_idx: int):
+        super().__init__()
+        self.layer_type = config.layer_types[layer_idx] if hasattr(config, "layer_types") else None
+        self.config = config
+        self.layer_idx = layer_idx
+        self.head_dim = getattr(config, "head_dim", config.hidden_size // config.num_attention_heads)
+        self.num_key_value_groups = config.num_attention_heads // config.num_key_value_heads
+        self.scaling = self.head_dim**-0.5
+        self.attention_dropout = config.attention_dropout
+        self.is_causal = True
+        self.q_proj = nn.Linear(config.hidden_size, config.num_attention_heads * self.head_dim, bias=True)
+        self.k_proj = nn.Linear(config.hidden_size, config.num_key_value_heads * self.head_dim, bias=True)
+        self.v_proj = nn.Linear(config.hidden_size, config.num_key_value_heads * self.head_dim, bias=True)
+        self.o_proj = nn.Linear(config.num_attention_heads * self.head_dim, config.hidden_size, bias=False)
+        self.sliding_window = config.sliding_window if self.layer_type == "sliding_attention" else None
+
+    def forward(
+        self,
+        hidden_states: torch.Tensor,
+        position_embeddings: tuple[torch.Tensor, torch.Tensor],
+        attention_mask: torch.Tensor | None,
+        past_key_values: Cache | None = None,
+        **kwargs: Unpack[FlashAttentionKwargs],
+    ) -> tuple[torch.Tensor, torch.Tensor | None]:
+        input_shape = hidden_states.shape[:-1]
+        hidden_shape = (*input_shape, -1, self.head_dim)
+
+        query_states = self.q_proj(hidden_states).view(hidden_shape).transpose(1, 2)
+        key_states = self.k_proj(hidden_states).view(hidden_shape).transpose(1, 2)
+        value_states = self.v_proj(hidden_states).view(hidden_shape).transpose(1, 2)
+
+        cos, sin = position_embeddings
+        query_states, key_states = apply_rotary_pos_emb(query_states, key_states, cos, sin)
+
+        if past_key_values is not None:
+            key_states, value_states = past_key_values.update(key_states, value_states, self.layer_idx)
+
+        attention_interface: Callable = ALL_ATTENTION_FUNCTIONS.get_interface(
+            self.config._attn_implementation, eager_attention_forward
+        )
+
+        attn_output, attn_weights = attention_interface(
+            self,
+            query_states,
+            key_states,
+            value_states,
+            attention_mask,
+            dropout=0.0 if not self.training else self.attention_dropout,
+            scaling=self.scaling,
+            sliding_window=self.sliding_window,  # main diff with Llama
+            **kwargs,
+        )
+
+        attn_output = attn_output.reshape(*input_shape, -1).contiguous()
+        attn_output = self.o_proj(attn_output)
+        return attn_output, attn_weights
+```
+### Qwen2MLP
+```python
+class Qwen2MLP(nn.Module):
+    def __init__(self, config):
+        super().__init__()
+        self.config = config
+        self.hidden_size = config.hidden_size
+        self.intermediate_size = config.intermediate_size
+        self.gate_proj = nn.Linear(self.hidden_size, self.intermediate_size, bias=False)
+        self.up_proj = nn.Linear(self.hidden_size, self.intermediate_size, bias=False)
+        self.down_proj = nn.Linear(self.intermediate_size, self.hidden_size, bias=False)
+        self.act_fn = ACT2FN[config.hidden_act]
+
+    def forward(self, x):
+        down_proj = self.down_proj(self.act_fn(self.gate_proj(x)) * self.up_proj(x))
+        return down_proj
+```
+### Qwen2Model
+```python
+@auto_docstring
+class Qwen2Model(Qwen2PreTrainedModel):
+    def __init__(self, config: Qwen2Config):
+        super().__init__(config)
+        self.padding_idx = config.pad_token_id
+        self.vocab_size = config.vocab_size
+
+        self.embed_tokens = nn.Embedding(config.vocab_size, config.hidden_size, self.padding_idx)
+        self.layers = nn.ModuleList(
+            [Qwen2DecoderLayer(config, layer_idx) for layer_idx in range(config.num_hidden_layers)]
+        )
+        self.norm = Qwen2RMSNorm(config.hidden_size, eps=config.rms_norm_eps)
+        self.rotary_emb = Qwen2RotaryEmbedding(config=config)
+        self.gradient_checkpointing = False
+        self.has_sliding_layers = "sliding_attention" in self.config.layer_types
+
+        # Initialize weights and apply final processing
+        self.post_init()
+
+    @merge_with_config_defaults
+    @capture_outputs
+    @auto_docstring
+    def forward(
+        self,
+        input_ids: torch.LongTensor | None = None,
+        attention_mask: torch.Tensor | None = None,
+        position_ids: torch.LongTensor | None = None,
+        past_key_values: Cache | None = None,
+        inputs_embeds: torch.FloatTensor | None = None,
+        use_cache: bool | None = None,
+        **kwargs: Unpack[TransformersKwargs],
+    ) -> BaseModelOutputWithPast:
+        if (input_ids is None) ^ (inputs_embeds is not None):
+            raise ValueError("You must specify exactly one of input_ids or inputs_embeds")
+
+        if inputs_embeds is None:
+            inputs_embeds = self.embed_tokens(input_ids)
+
+        if use_cache and past_key_values is None:
+            past_key_values = DynamicCache(config=self.config)
+
+        if position_ids is None:
+            past_seen_tokens = past_key_values.get_seq_length() if past_key_values is not None else 0
+            position_ids = torch.arange(inputs_embeds.shape[1], device=inputs_embeds.device) + past_seen_tokens
+            position_ids = position_ids.unsqueeze(0)
+
+        # It may already have been prepared by e.g. `generate`
+        if not isinstance(causal_mask_mapping := attention_mask, dict):
+            # Prepare mask arguments
+            mask_kwargs = {
+                "config": self.config,
+                "inputs_embeds": inputs_embeds,
+                "attention_mask": attention_mask,
+                "past_key_values": past_key_values,
+                "position_ids": position_ids,
+            }
+            # Create the masks
+            causal_mask_mapping = {
+                "full_attention": create_causal_mask(**mask_kwargs),
+            }
+            # The sliding window alternating layers are not always activated depending on the config
+            if self.has_sliding_layers:
+                causal_mask_mapping["sliding_attention"] = create_sliding_window_causal_mask(**mask_kwargs)
+
+        hidden_states = inputs_embeds
+        position_embeddings = self.rotary_emb(hidden_states, position_ids)
+
+        for i, decoder_layer in enumerate(self.layers[: self.config.num_hidden_layers]):
+            hidden_states = decoder_layer(
+                hidden_states,
+                attention_mask=causal_mask_mapping[self.config.layer_types[i]],
+                position_embeddings=position_embeddings,
+                position_ids=position_ids,
+                past_key_values=past_key_values,
+                use_cache=use_cache,
+                **kwargs,
+            )
+
+        hidden_states = self.norm(hidden_states)
+        return BaseModelOutputWithPast(
+            last_hidden_state=hidden_states,
+            past_key_values=past_key_values if use_cache else None,
+        )
+```
+### Qwen2RMSNorm
+```python
+@use_kernel_forward_from_hub("RMSNorm")
+class Qwen2RMSNorm(nn.Module):
+    def __init__(self, hidden_size, eps: float = 1e-6) -> None:
+        """
+        Qwen2RMSNorm is equivalent to T5LayerNorm
+        """
+        super().__init__()
+        self.weight = nn.Parameter(torch.ones(hidden_size))
+        self.variance_epsilon = eps
+
+    def forward(self, hidden_states: torch.Tensor) -> torch.Tensor:
+        input_dtype = hidden_states.dtype
+        hidden_states = hidden_states.to(torch.float32)
+        variance = hidden_states.pow(2).mean(-1, keepdim=True)
+        hidden_states = hidden_states * torch.rsqrt(variance + self.variance_epsilon)
+        return self.weight * hidden_states.to(input_dtype)
+
+    def extra_repr(self):
+        return f"{tuple(self.weight.shape)}, eps={self.variance_epsilon}"
+```
+### Qwen2RotaryEmbedding
+```python
+class Qwen2RotaryEmbedding(nn.Module):
+    inv_freq: torch.Tensor  # fix linting for `register_buffer`
+
+    def __init__(self, config: Qwen2Config, device=None):
+        super().__init__()
+        self.max_seq_len_cached = config.max_position_embeddings
+        self.original_max_seq_len = config.max_position_embeddings
+
+        self.config = config
+
+        self.rope_type = self.config.rope_parameters["rope_type"]
+        rope_init_fn: Callable = self.compute_default_rope_parameters
+        if self.rope_type != "default":
+            rope_init_fn = ROPE_INIT_FUNCTIONS[self.rope_type]
+        inv_freq, self.attention_scaling = rope_init_fn(self.config, device)
+
+        self.register_buffer("inv_freq", inv_freq, persistent=False)
+        self.register_buffer("original_inv_freq", inv_freq.clone(), persistent=False)
+
+    @staticmethod
+    def compute_default_rope_parameters(
+        config: Qwen2Config | None = None,
+        device: Optional["torch.device"] = None,
+        seq_len: int | None = None,
+    ) -> tuple["torch.Tensor", float]:
+        """
+        Computes the inverse frequencies according to the original RoPE implementation
+        Args:
+            config ([`~transformers.PreTrainedConfig`]):
+                The model configuration.
+            device (`torch.device`):
+                The device to use for initialization of the inverse frequencies.
+            seq_len (`int`, *optional*):
+                The current sequence length. Unused for this type of RoPE.
+        Returns:
+            Tuple of (`torch.Tensor`, `float`), containing the inverse frequencies for the RoPE embeddings and the
+            post-processing scaling factor applied to the computed cos/sin (unused in this type of RoPE).
+        """
+        base = config.rope_parameters["rope_theta"]
+        dim = getattr(config, "head_dim", None) or config.hidden_size // config.num_attention_heads
+
+        attention_factor = 1.0  # Unused in this type of RoPE
+
+        # Compute the inverse frequencies
+        inv_freq = 1.0 / (
+            base ** (torch.arange(0, dim, 2, dtype=torch.int64).to(device=device, dtype=torch.float) / dim)
+        )
+        return inv_freq, attention_factor
+
+    @torch.no_grad()
+    @dynamic_rope_update  # power user: used with advanced RoPE types (e.g. dynamic rope)
+    def forward(self, x, position_ids):
+        inv_freq_expanded = self.inv_freq[None, :, None].float().expand(position_ids.shape[0], -1, 1).to(x.device)
+        position_ids_expanded = position_ids[:, None, :].float()
+
+        device_type = x.device.type if isinstance(x.device.type, str) and x.device.type != "mps" else "cpu"
+        with maybe_autocast(device_type=device_type, enabled=False):  # Force float32
+            freqs = (inv_freq_expanded.float() @ position_ids_expanded.float()).transpose(1, 2)
+            emb = torch.cat((freqs, freqs), dim=-1)
+            cos = emb.cos() * self.attention_scaling
+            sin = emb.sin() * self.attention_scaling
+
+        return cos.to(dtype=x.dtype), sin.to(dtype=x.dtype)
+```
+### apply_rotary_pos_emb
+```python
+@use_kernel_func_from_hub("rotary_pos_emb")
+def apply_rotary_pos_emb(q, k, cos, sin, unsqueeze_dim=1):
+    """Applies Rotary Position Embedding to the query and key tensors.
+
+    Args:
+        q (`torch.Tensor`): The query tensor.
+        k (`torch.Tensor`): The key tensor.
+        cos (`torch.Tensor`): The cosine part of the rotary embedding.
+        sin (`torch.Tensor`): The sine part of the rotary embedding.
+        unsqueeze_dim (`int`, *optional*, defaults to 1):
+            The 'unsqueeze_dim' argument specifies the dimension along which to unsqueeze cos[position_ids] and
+            sin[position_ids] so that they can be properly broadcasted to the dimensions of q and k. For example, note
+            that cos[position_ids] and sin[position_ids] have the shape [batch_size, seq_len, head_dim]. Then, if q and
+            k have the shape [batch_size, heads, seq_len, head_dim], then setting unsqueeze_dim=1 makes
+            cos[position_ids] and sin[position_ids] broadcastable to the shapes of q and k. Similarly, if q and k have
+            the shape [batch_size, seq_len, heads, head_dim], then set unsqueeze_dim=2.
+    Returns:
+        `tuple(torch.Tensor)` comprising of the query and key tensors rotated using the Rotary Position Embedding.
+    """
+    cos = cos.unsqueeze(unsqueeze_dim)
+    sin = sin.unsqueeze(unsqueeze_dim)
+    q_embed = (q * cos) + (rotate_half(q) * sin)
+    k_embed = (k * cos) + (rotate_half(k) * sin)
+    return q_embed, k_embed
+```
+### eager_attention_forward
+```python
+def eager_attention_forward(
+    module: nn.Module,
+    query: torch.Tensor,
+    key: torch.Tensor,
+    value: torch.Tensor,
+    attention_mask: torch.Tensor | None,
+    scaling: float,
+    dropout: float = 0.0,
+    **kwargs: Unpack[TransformersKwargs],
+):
+    key_states = repeat_kv(key, module.num_key_value_groups)
+    value_states = repeat_kv(value, module.num_key_value_groups)
+
+    attn_weights = torch.matmul(query, key_states.transpose(2, 3)) * scaling
+    if attention_mask is not None:
+        attn_weights = attn_weights + attention_mask
+
+    attn_weights = nn.functional.softmax(attn_weights, dim=-1, dtype=torch.float32).to(query.dtype)
+    attn_weights = nn.functional.dropout(attn_weights, p=dropout, training=module.training)
+    attn_output = torch.matmul(attn_weights, value_states)
+    attn_output = attn_output.transpose(1, 2).contiguous()
+
+    return attn_output, attn_weights
+```
+### repeat_kv
+```python
+def repeat_kv(hidden_states: torch.Tensor, n_rep: int) -> torch.Tensor:
+    """
+    This is the equivalent of torch.repeat_interleave(x, dim=1, repeats=n_rep). The hidden states go from (batch,
+    num_key_value_heads, seqlen, head_dim) to (batch, num_attention_heads, seqlen, head_dim)
+    """
+    batch, num_key_value_heads, slen, head_dim = hidden_states.shape
+    if n_rep == 1:
+        return hidden_states
+    hidden_states = hidden_states[:, :, None, :, :].expand(batch, num_key_value_heads, n_rep, slen, head_dim)
+    return hidden_states.reshape(batch, num_key_value_heads * n_rep, slen, head_dim)
+```
+### rotate_half
+```python
+def rotate_half(x):
+    """Rotates half the hidden dims of the input."""
+    x1 = x[..., : x.shape[-1] // 2]
+    x2 = x[..., x.shape[-1] // 2 :]
+    return torch.cat((-x2, x1), dim=-1)
+```
+
+# Checkpoint tensors (layer / expert index shown as *)
+embed_tokens.weight  [151936, 896]  x1
+layers.*.input_layernorm.weight  [896]  x24
+layers.*.mlp.down_proj.weight  [896, 4864]  x24
+layers.*.mlp.gate_proj.weight  [4864, 896]  x24
+layers.*.mlp.up_proj.weight  [4864, 896]  x24
+layers.*.post_attention_layernorm.weight  [896]  x24
+layers.*.self_attn.k_proj.bias  [128]  x24
+layers.*.self_attn.k_proj.weight  [128, 896]  x24
+layers.*.self_attn.o_proj.weight  [896, 896]  x24
+layers.*.self_attn.q_proj.bias  [896]  x24
+layers.*.self_attn.q_proj.weight  [896, 896]  x24
+layers.*.self_attn.v_proj.bias  [128]  x24
+layers.*.self_attn.v_proj.weight  [128, 896]  x24
+norm.weight  [896]  x1
+
+# config.json
+```json
+{
+ "architectures": [
+  "Qwen2ForCausalLM"
+ ],
+ "attention_dropout": 0.0,
+ "bos_token_id": 151643,
+ "eos_token_id": 151645,
+ "hidden_act": "silu",
+ "hidden_size": 896,
+ "initializer_range": 0.02,
+ "intermediate_size": 4864,
+ "max_position_embeddings": 32768,
+ "max_window_layers": 21,
+ "model_type": "qwen2",
+ "num_attention_heads": 14,
+ "num_hidden_layers": 24,
+ "num_key_value_heads": 2,
+ "rms_norm_eps": 1e-06,
+ "rope_theta": 1000000.0,
+ "sliding_window": 32768,
+ "tie_word_embeddings": true,
+ "torch_dtype": "bfloat16",
+ "transformers_version": "4.43.1",
+ "use_cache": true,
+ "use_sliding_window": false,
+ "vocab_size": 151936
+}
+```
+
+# Base classes (members and hook signatures)
+### models/transformer.h
+```cpp
+// SPDX-License-Identifier: Apache-2.0
+/**
+ * Copyright (C) 2025 Eunju Yang <ej.yang@samsung.com>
+ *
+ * @file   transformer.h
+ * @brief  Base Transformer class shared by CausalLM and encoder models.
+ * @date   31 Dec 2025
+ * @see    https://github.com/nntrainer/nntrainer
+ * @author Eunju Yang <ej.yang@samsung.com>
+ * @bug    No known bugs except for NYI items
+ * @note   This transformer.h constructs a class for Transformer model which can
+ * be a parent of CausalLM and Encoder models with transformer structure.
+ * @note   This transformer assumes the following structure :
+ *
+ *           [Input]
+ *              |
+ *         [Embedding]
+ *              |
+ *        [Decoder Block] (repeated N times)
+ *              |
+ *          [RMSNorm]
+ *
+ */
+#ifndef __TRANSFORMER_H__
+#define __TRANSFORMER_H__
+
+#pragma once
+#ifdef _WIN32
+#define WIN_EXPORT __declspec(dllexport)
+#define WSTR std::string
+#define WCHAR_P std::string &
+#else
+#define WIN_EXPORT
+#define WSTR std::string
+#define WCHAR_P std::string &
+#endif
+
+#include <layer.h>
+#include <map>
+#include <model.h>
+#include <random>
+#include <stdexcept>
+#include <tensor_api.h>
+#include <utility>
+#include <vector>
+
+#include <limits.h>
+
+#include "json.hpp"
+#include "performance_metrics.h"
+#include <fstream>
+#include <tokenizers_c.h>
+#include <tokenizers_cpp.h>
+
+namespace causallm {
+
+/*** ALIAS ****/
+using LayerHandle = ml::train::LayerHandle;
+using Tensor = ml::train::Tensor;
+using ModelHandle = std::unique_ptr<ml::train::Model>;
+
+using json = nlohmann::json;
+
+/**
+ * @brief Model Type Enum
+ */
+enum class ModelType { MODEL, CAUSALLM, EMBEDDING, UNKNOWN };
+
+/**
+ * @brief {data, size} pointer pair produced/consumed by multimodal vision
+ *        models. The buffer is heap-allocated by the producer (run_image) and
+ *        ownership transfers to the caller.
+ */
+using multimodal_pointer = std::pair<void *, size_t>;
+
+/**
+ * @brief Non-owning logits processor hook for token generation
+ */
+class LogitsProcessor {
+public:
+  /**
+   * @brief Destroy the LogitsProcessor object
+   */
+  virtual ~LogitsProcessor() = default;
+
+  /**
+   * @brief Mutate one batch row of logits before token selection
+   * @param logits FP32 logits for a single batch row
+   * @param vocab_size Number of logits in the row
+   * @param batch_index Batch row index
+   */
+  virtual void process(float *logits, unsigned int vocab_size,
+                       unsigned int batch_index) = 0;
+
+  /**
+   * @brief Receive the selected token after token selection
+   * @param token_id Selected token id
+   * @param batch_index Batch row index
+   */
+  virtual void acceptToken(unsigned int token_id, unsigned int batch_index) = 0;
+
+  /**
+   * @brief Reset processor state when requested by the caller
+   */
+  virtual void reset() {}
+};
+
+/**
+ * @brief Transformer Class
+ */
+WIN_EXPORT class Transformer {
+
+public:
+  /**
+   * @brief Construct a new Transformer object
+   * @param cfg Configuration for the model (config.json)
+   * @param generation_cfg Configuration for the generation (generation.json)
+   * @param nntr_cfg Configuration for nntrainer (nntrainer_config.json)
+   * @param model_type Type of the model (default: ModelType::MODEL)
+   */
+  Transformer(json &cfg, json &generation_cfg, json &nntr_cfg,
+              ModelType model_type = ModelType::MODEL);
+
+  /**
+   * @brief Empty constructor for Transformer.
+   * @brief Child Class Needs to implement all features of the original
+   * Transformer constructor
+   */
+  Transformer() {}
+
+  /**
+   * @brief Destroy the Transformer object
+   */
+  virtual ~Transformer() {}
+
+  /**
+   * @brief Initialize and Construct the Transformer model
+   */
+  virtual void initialize();
+
+  /**
+   * @brief Load the model weights from a file
+   */
+  virtual void load_weight(const std::string &weight_path);
+
+  /**
+   * @brief Repack all QS4CX weights after loading
+   * @note Must be called after load_weight() for QS4CX quantized tensors
+   * @note Prepares weights for efficient computation by eagerly packing them
+   */
+  virtual void repack_weight();
+
+  /**
+   * @brief Save the weight to a file
+   */
+  virtual void save_weight(const std::string &weight_path);
+  /**
+   * @brief Save the weight to a file with type conversion
+   * @param weight_path Path to save the weight file
+   * @param dtype Global target data type for all layers (NONE = keep original)
+   * @param layer_dtype_map Per-layer data type overrides (layer_name -> dtype)
+   * @param target_isa Target ISA for quantization (default: DEFAULT)
+   */
+  virtual void
+  save_weight(const std::string &weight_path,
+              ml::train::TensorDim::DataType dtype,
+              const std::map<std::string, ml::train::TensorDim::DataType>
+                &layer_dtype_map = {},
+              ml::train::ISA target_isa = ml::train::ISA::DEFAULT);
+
+  /**
+   * @brief run the Transformer model
+   */
+  virtual void run(const WSTR prompt, bool do_sample = false,
+                   const WSTR system_prompt = WSTR(),
+                   const WSTR tail_prompt = WSTR(), bool log_output = true);
+
+  // ── Multimodal composition interface (model-agnostic) ──────────────────
+  // Lets a generic composer drive any [vision producer, LLM consumer] pair
+  // through base pointers, without knowing the concrete model type.
+  // Default implementations mean "this role is not supported by this model".
+
+  /** Embedding-CONSUMER (LLM): bytes of one token embedding (0 ⇒ no table). */
+  virtual size_t embeddingBytesPerToken() const { return 0; }
+
+  /** Embedding-CONSUMER (LLM): embedding of @p token_id, or nullptr. */
+  virtual const void *lookupEmbedding(int token_id) const {
+    (void)token_id;
+    return nullptr;
+  }
+
+  /** Embedding-CONSUMER (LLM): (scale, offset) of the embedding quant space. */
+  virtual std::pair<float, int> get_embedding_info() { return {1.0f, 0}; }
+
+  /** Embedding-CONSUMER (LLM): run generation from precomputed embeddings. */
+  virtual void run_with_embeddings(const void *prefill_embeds, size_t n_tokens,
+                                   std::vector<int> seed_tokens, bool do_sample,
+                                   bool log_output) {
+    (void)prefill_embeds;
+    (void)n_tokens;
+    (void)seed_tokens;
+    (void)do_sample;
+    (void)log_output;
+    throw std::runtime_error("run_with_embeddings not supported by this model");
+  }
+
+  /** Embedding-PRODUCER (vision): set the (scale, offset) it should emit in. */
+  virtual void set_quant_param(float scale, int offset) {
+    (void)scale;
+    (void)offset;
+  }
+
+  /** Embedding-PRODUCER (vision): encode an image into LLM-space embeddings.
+   *  Returns a heap buffer (caller frees) of size {bytes}; the default
+   *  {nullptr,0} means "this model is not a vision producer". */
+  virtual multimodal_pointer
+  run_image(const WSTR prompt, multimodal_pointer image, int image_height,
+            int image_width, bool do_sample = false,
+            const WSTR system_prompt = WSTR(), const WSTR tail_prompt = WSTR(),
+            bool log_output = true) {
+    (void)prompt;
+    (void)image;
+    (void)image_height;
+    (void)image_width;
+    (void)do_sample;
+    (void)system_prompt;
+    (void)tail_prompt;
+    (void)log_output;
+    return {nullptr, 0};
+  }
+
+  /** Current KV-cache length (0 if the model has no persistent KV cache). */
+  virtual int getKvLen() const { return 0; }
+
+  /**
+   * @brief Get TransformerPerformanceMetrics
+   */
+  TransformerPerformanceMetrics getPerformanceMetrics() const {
+    return performance_metrics;
+  }
+
+  /**
+   * @brief get the status of run
+   */
+  bool hasRun() const { return has_run_; }
+
+  /**
+   * @brief Get configured vocabulary size
+   * @return Vocabulary size
+   */
+  unsigned int getVocabSize() const { return NUM_VOCAB; }
+
+  /**
+   * @brief Get tokenizer owned by this model, or nullptr if no tokenizer exists
+   */
+  tokenizers::Tokenizer *getTokenizer() { return tokenizer.get(); }
+
+  /**
+   * @brief Attach a non-owning logits processor
+   * @param processor Processor pointer, or nullptr to detach
+   */
+  virtual void setLogitsProcessor(LogitsProcessor *) {}
+
+  /**
+   * @brief Reset attached logits processor state
+   */
+  virtual void resetLogitsProcessor() {}
+
+protected:
+  /**
+   * @brief Setup the parameters for the Transformer model
+   */
+  virtual void setupParameters(json &cfg, json &generation_cfg, json &nntr_cfg);
+
+  /**
+   * @brief Construct Model
+   * @return {input_tensor, output_tensor} pair representing the symbolic
+   *         tensor graph. Derived classes can extend by taking the output
+   *         and feeding additional layers before returning.
+   */
+  virtual std::pair<Tensor, Tensor> constructModel();
+
+  /**
+   * @brief Build common CausalLM embedding layer properties
+   * @param name Layer name
+   * @param in_dim Vocabulary/input dimension
+   * @param out_dim Embedding output dimension
+   * @param weight_dtype Layer weight dtype
+   * @param scale Embedding scale
+   * @param quantized_lut_path Optional sidecar LUT path
+   * @return Layer property strings
+   */
+  std::vector<std::string>
+  buildEmbeddingLayerProperties(const std::string &name, unsigned int in_dim,
+                                unsigned int out_dim,
+                                const std::string &weight_dtype, float scale,
+                                const std::string &quantized_lut_path) const;
+
+  /**
+   * @brief Create one Transformer decoder block (norm + attention + residual +
+   *        norm + ffn + residual)
+   * @param layer_id index of the decoder block
+   * @param input    symbolic input tensor for this block
+   * @return symbolic output tensor of the block
+   */
+  virtual Tensor createTransformerDecoderBlock(const int layer_id,
+                                               Tensor input);
+
+  /**
+   * @brief Create the attention sub-graph (Q/K/V projections + mha_core +
+   *        output projection)
+   * @return symbolic output tensor of the attention sub-graph
+   */
+  virtual Tensor createAttention(const int layer_id, int seq_len, int n_heads,
+                                 int head_dim, Tensor query, Tensor key,
+                                 Tensor value);
+
+  /**
+   * @brief Create the feed-forward sub-graph
+   * @return symbolic output tensor of the FFN sub-graph
+   */
+  virtual Tensor createMlp(const int layer_id, int dim, int hidden_dim,
+                           Tensor input);
+
+  /**
+   * @brief Create the per-layer external KV-cache placeholder Tensors that
+   *        feed mha_core's input slots 3 and 4. The actual storage is owned
+   *        by the host (e.g. KVCacheManager) and is bound at runtime via
+   *        Model::setExternalTensors using the names
+   *          "cache_k_l<layer_id>" and "cache_v_l<layer_id>".
+   * @param layer_id  attention layer index
+   * @param n_heads   total query heads (used together with GQA_SIZE to derive
+   *                  the KV head count)
+   * @return {cache_k, cache_v} symbolic placeholder tensors
+   */
+  std::pair<Tensor, Tensor> createKVCachePlaceholders(const int layer_id,
+                                                      int n_heads);
+
+  /**
+   * @brief register CustomLayers
+   */
+  virtual void registerCustomLayers();
+
+  /**
+   * @brief Get model format from weight file extension.
+   * @param weight_path Path to the weight file.
+   * @return Model format for the given file extension.
+   */
+  virtual ml::train::ModelFormat
+  formatFromExtension(const std::string &weight_path);
+
+  /**
+   * @brief register Outputs
+   */
+  bool is_initialized = false; /**< Flag to check if the model is initialized */
+  ModelHandle model;
+
+  /** tokenizer */
+  std::unique_ptr<tokenizers::Tokenizer> tokenizer;
+
+  unsigned int NUM_VOCAB;
+  int DIM;
+  int HEAD_DIM;
+  int INTERMEDIATE_SIZE;
+  int NUM_LAYERS;
+  bool USE_VOCAB_SELECTION;
+  bool TIE_WORD_EMBEDDINGS;
+  unsigned int MAX_SEQ_LEN;
+  int NUM_HEADS;
+  int NUM_KEY_VALUE_HEADS;
+  int NUM_TO_GENERATE;
+  std::string MODEL_TENSOR_TYPE;
+  std::string EMBEDDING_DTYPE; /** embedding dtype */
+  std::string FC_LAYER_DTYPE;  /** custom_fc_lora */
+  std::string EMBEDDING_FILE_NAME;
+  std::string PLE_FILE_NAME;
+
+  unsigned int SLIDING_WINDOW = UINT_MAX;
+  unsigned int SLIDING_WINDOW_PATTERN = 5;
+  unsigned int ROPE_THETA = 10000; /**< RoPE theta value */
+  float NORM_EPS = 1e-5;           /**< RMSNorm epsilon value */
+  float EMBEDDING_SCALE = 1.0f;
+  int GQA_SIZE;
+
+  unsigned int BATCH_SIZE;              /**< Batch size for the model */
+  unsigned int INIT_SEQ_LEN;            /**< Initial sequence length */
+  unsigned int MAX_POSITION_EMBEDDINGS; /**< max_position embeddings */
+  bool MEMORY_SWAP;                     /**< memory swap option */
+  unsigned int FSU_LOOKAHEAD;
+  float ATTN_LOGIT_SOFTCAPPING = 0.0f; /**< attention logit softcapping */
+  bool IS_CAUSAL = true;
+
+  // Performance metrics
+  TransformerPerformanceMetrics performance_metrics;
+
+  bool has_run_ = false;
+};
+/**
+ * Loads JSON data from a file with detailed error handling
+ * @param file_path Path to JSON file
+ * @return JSON object
+ * @throws std::runtime_error on file open or parse failure
+ */
+inline json LoadJsonFile(const std::string &file_path) {
+  std::ifstream file(file_path);
+  if (!file.is_open()) {
+    throw std::runtime_error("Failed to open file: " + file_path +
+                             " | Reason: " + std::strerror(errno));
+  }
+
+  try {
+    json data;
+    file >> data;
+    return data;
+  } catch (const json::parse_error &e) {
+    throw std::runtime_error("JSON parse error in " + file_path +
+                             " | Details: " + e.what());
+  }
+}
+} // namespace causallm
+
+#endif
+```
+### models/causal_lm.h
+```cpp
+// SPDX-License-Identifier: Apache-2.0
+/**
+ * Copyright (C) 2025 Jijoong Moon <jijoong.moon@samsung.com>
+ * Copyright (C) 2025 Seungback Hong <sb92.hong@samsung.com>
+ * Copyright (C) 2025 Hyeonseok Lee <hs89.lee@samsung.com>
+ * Copyright (C) 2025 Eunju Yang <ej.yang@samsung.com>
+ *
+ * @file   causal_lm.h
+ * @brief  Base class for Transformer-based Causal Language Models (CausalLM).
+ * @date   10 July 2025
+ * @see    https://github.com/nntrainer/nntrainer
+ * @author Jijoong Moon <jijoong.moon@samsung.com>
+ * @author Seungbaek Hong <sb92.hong@samsung.com>
+ * @author Hyeonseok Lee <hs89.lee@samsung.com>
+ * @author Eunju Yang <ej.yang@samsung.com>
+ * @bug    No known bugs except for NYI items
+ * @note   This causal_lm.h constructs a class for Transformer-based Causal
+ * Language Model (CausalLM). It aims to support AutoModelForCausalLM with
+ * nntrainer. It supports the following models:
+ *          - Qwen3
+ *          - Qwen3-MoE
+ * @note   This CausalLM assumes the Decoder-based model, which structure is
+ *
+ *        [Transformer]
+ *              |
+ *           [LMHead]
+ */
+
+#ifndef __CAUSAL_LM_H__
+#define __CAUSAL_LM_H__
+
+#pragma once
+#ifdef _WIN32
+#define WIN_EXPORT __declspec(dllexport)
+#define WSTR std::string
+#define WCHAR_P std::string &
+#else
+#define WIN_EXPORT
+#define WSTR std::string
+#define WCHAR_P std::string &
+#endif
+
+#include <kv_cache_manager.h>
+#include <transformer.h>
+
+#include <atomic>
+
+extern "C" {
+struct BaseStreamer;
+}
+
+namespace causallm {
+
+/**
+ * @brief CausalLM Class
+ */
+WIN_EXPORT class CausalLM : virtual public Transformer {
+
+public:
+  /**
+   * @brief Construct a new CausalLM object
+   * @param cfg Configuration for the model (config.json)
+   * @param generation_cfg Configuration for the generation
+   * (generation_config.json)
+   * @param nntr_cfg Configuration for nntrainer (nntrainer_config.json)
+   */
+  CausalLM(json &cfg, json &generation_cfg, json &nntr_cfg);
+
+#ifdef ENABLE_TEST
+protected:
+  /**
+   * @brief Construct a lightweight CausalLM test double base.
+   */
+  CausalLM() : Transformer() { output_list.push_back(""); }
+
+public:
+#endif
+
+  /**
+   * @brief Destroy the CausalLM object
+   */
+  virtual ~CausalLM() {
+    if (ids_history)
+      free(ids_history);
+  }
+
+  /**
+   * @brief run the CausalLM model
+   */
+  void run(const WSTR prompt, bool do_sample = false,
+           const WSTR system_prompt = "", const WSTR tail_prompt = "",
+           bool log_output = true) override;
+
+  /**
+   * @brief Get the generated output text
+   * @param batch_idx Index of the batch item
+   * @return Generated text string
+   */
+  std::string getOutput(int batch_idx = 0) const;
+
+  /**
+   * @brief Attach or detach a non-owning streamer for decoded output deltas.
+   * @param streamer Streamer owned by the caller, or nullptr to detach
+   */
+  void setStreamer(::BaseStreamer *streamer) { streamer_ = streamer; }
+
+  /**
+   * @brief Cooperatively request the active generation loop to stop.
+   */
+  void requestStop() { stop_requested_.store(true, std::memory_order_release); }
+
+  /**
+   * @brief Clear stale stop requests before publishing a new cancellable run.
+   */
+  void prepareForRun();
+
+  /**
+   * @brief Attach a non-owning logits processor
+   * @param processor Processor pointer, or nullptr to detach
+   */
+  void setLogitsProcessor(LogitsProcessor *processor) override;
+
+  /**
+   * @brief Reset attached logits processor state
+   */
+  void resetLogitsProcessor() override;
+
+protected:
+  /**
+   * @brief Setup the parameters for the CausalLM model
+   */
+  virtual void setupParameters(json &cfg, json &generation_cfg,
+                               json &nntr_cfg) override;
+
+  /**
+   * @brief Construct Model — extends Transformer's symbolic graph with the
+   *        LM-head and returns the final {input, logits} pair.
+   */
+  virtual std::pair<Tensor, Tensor> constructModel() override;
+
+  /**
+   * @brief register Outputs
+   */
+  virtual void
+  registerOutputs(std::unique_ptr<tokenizers::Tokenizer> &tokenizer,
+                  std::vector<unsigned int> ids, unsigned int pos,
+                  const std::vector<bool> &eos_list, bool log_output = true);
+
+  /**
+   * @brief save kv cache
+   */
+  WIN_EXPORT virtual void save_kvcache(std::string path, int to);
+
+  /**
+   * @brief load kv cache
+   */
+  WIN_EXPORT virtual void load_kvcache(std::string path, int to);
+
+  /**
+   * @brief generate
+   */
+  std::vector<unsigned int> generate(float *logits, bool do_sample,
+                                     float repetition_penalty = 1,
+                                     unsigned int *input_ids = nullptr,
+                                     unsigned int NUM_INPUT_IDS = 0);
+
+  /**
+   * @brief registerCutomLayers
+   */
+  void registerCustomLayers() override;
+
+  /**
+   * @brief Clear stale stop state at run start unless caller prepared it.
+   */
+  void prepareStopRequestForRun();
+
+  /** internal buffer */
+  std::vector<std::string>
+    output_list; /**< List of output names for the model */
+  unsigned int *ids_history =
+    nullptr; /**< History of input IDs for the model */
+
+  std::vector<int> pending_ids_;
+
+  ::BaseStreamer *streamer_ = nullptr;
+  std::atomic<bool> stop_requested_{false};
+  std::atomic<bool> stop_prepared_for_run_{false};
+
+  std::string LMHEAD_DTYPE; /** embedding dtype */
+  std::vector<unsigned int> EOS_TOKEN_ID;
+  unsigned int BOS_TOKEN_ID;
+  float TEMPERATURE;
+  unsigned int TOP_K;
+  float TOP_P;
+
+  std::vector<unsigned int> BAD_WORD_IDS; /**< List of bad word IDs */
+  unsigned int NUM_BADWORDS;              /**< Number of bad words */
+
+  unsigned int SYS_PROMP_LEN;
+  std::string PRE_COMPUTED_CACHE_PATH;
+  bool SAVE_KVCACHE;
+  bool USE_KVCACHE;
+  bool SKIP_PREFILL;
+  unsigned int global_token_len;
+
+  std::mt19937 rng; /**< Random Number Gen */
+
+  LogitsProcessor *logits_processor = nullptr; /**< Non-owning processor */
+
+  /**
+   * @brief Externalized KV cache (host-owned). Allocated by allocateKVCache()
+   *        once the model has been compiled (so we have the layer count,
+   *        head count, etc.) and bound to mha_core's input slots
+   *        cache_k_l<i> / cache_v_l<i> via Model::setExternalTensors.
+   */
+  KVCacheManager kv_cache;
+  bool kv_cache_bound = false; /**< True once KV cache tensors are bound */
+
+  /**
+   * @brief Allocate kv_cache and bind it to all mha_core layers via
+   *        Model::setExternalTensors. Idempotent — safe to call once after
+   *        initialize().
+   */
+  virtual void allocateAndBindKVCache();
+
+  /**
+   * @brief Reset all mha_core layers' cache_index to @p pos and the
+   *        KVCacheManager's tracked write position.
+   */
+  void setKVCachePosition(unsigned int pos);
+
+  /**
+   * @brief Advance all mha_core layers' cache_index by @p step_size and
+   *        update the KVCacheManager's tracked write position.
+   */
+  void advanceKVCachePosition(unsigned int step_size);
+};
+
+} // namespace causallm
+
+#endif
+```

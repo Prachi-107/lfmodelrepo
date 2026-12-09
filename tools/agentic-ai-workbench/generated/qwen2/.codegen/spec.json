@@ -1,0 +1,266 @@
+{
+  "model_id": "Qwen/Qwen2.5-0.5B-Instruct",
+  "hf_architecture": "Qwen2ForCausalLM",
+  "prefix": "Qwen2",
+  "slug": "qwen2",
+  "transformer_class": "Qwen2WorkbenchTransformer",
+  "causallm_class": "Qwen2WorkbenchCausalLM",
+  "header_name": "qwen2_workbench_causallm.h",
+  "source_name": "qwen2_workbench_causallm.cpp",
+  "hooks": {
+    "constructModel": {
+      "hook": "constructModel",
+      "action": "inherit",
+      "state": "reuse",
+      "entry_id": "hook:CausalLM::constructModel",
+      "entry_status": "verified",
+      "owner_class": "CausalLM",
+      "code": "std::pair<Tensor, Tensor> CausalLM::constructModel() {\n\n  // base transformer (input, output_norm)\n  auto [x, h] = Transformer::constructModel();\n\n  const std::string lmhead_type =\n    TIE_WORD_EMBEDDINGS ? \"tie_word_embeddings\" : \"lm_head\";\n\n  std::vector<std::string> lmhead_prop = {\n    withKey(\"name\", \"output_of_causallm\"),\n    withKey(\"unit\", NUM_VOCAB),\n    withKey(\"disable_bias\", \"true\"),\n    withKey(\"weight_dtype\", LMHEAD_DTYPE),\n  };\n\n  if (TIE_WORD_EMBEDDINGS)\n    lmhead_prop.emplace_back(withKey(\"shared_from\", \"embedding0\"));\n\n  LayerHandle lmhead(createLayer(lmhead_type, lmhead_prop));\n  Tensor y = lmhead(h);\n\n  return {x, y};\n}",
+      "features": [
+        "decoder_stack",
+        "embedding",
+        "final_norm_rms",
+        "lm_head_tied"
+      ],
+      "new": [],
+      "examples": []
+    },
+    "createTransformerDecoderBlock": {
+      "hook": "createTransformerDecoderBlock",
+      "action": "inherit",
+      "state": "reuse",
+      "entry_id": "hook:Transformer::createTransformerDecoderBlock",
+      "entry_status": "verified",
+      "owner_class": "Transformer",
+      "code": "/**\n * @brief Create one decoder block with attention and feed-forward layers.\n */\nTensor Transformer::createTransformerDecoderBlock(const int layer_id,\n                                                  Tensor input) {\n\n  LayerHandle attn_norm(createLayer(\n    \"rms_norm\",\n    {withKey(\"name\", \"layer\" + std::to_string(layer_id) + \"_attention_norm\"),\n     withKey(\"epsilon\", std::to_string(NORM_EPS)),\n     withKey(\"packed\", \"false\")}));\n  Tensor normed = attn_norm(input);\n\n  Tensor att_out = createAttention(layer_id, INIT_SEQ_LEN, NUM_HEADS, HEAD_DIM,\n                                   normed, normed, normed);\n\n  LayerHandle decoder_add(createLayer(\n    \"addition\",\n    {withKey(\"name\", \"layer\" + std::to_string(layer_id) + \"_decoder_add\")}));\n  Tensor residual = decoder_add({input, att_out});\n\n  LayerHandle ffn_norm(createLayer(\n    \"rms_norm\",\n    {withKey(\"name\", \"layer\" + std::to_string(layer_id) + \"_ffn_norm\"),\n     withKey(\"epsilon\", std::to_string(NORM_EPS)),\n     withKey(\"packed\", \"false\")}));\n  Tensor ffn_normed = ffn_norm(residual);\n\n  Tensor ffn_out = createMlp(layer_id, DIM, INTERMEDIATE_SIZE, ffn_normed);\n\n  LayerHandle decoder_output(createLayer(\n    \"addition\",\n    {withKey(\"name\", \"layer\" + std::to_string(layer_id) + \"_decoder_output\")}));\n  return decoder_output({residual, ffn_out});\n}",
+      "features": [
+        "block_pre_norm"
+      ],
+      "new": [],
+      "examples": []
+    },
+    "createAttention": {
+      "hook": "createAttention",
+      "action": "copy",
+      "state": "reuse",
+      "entry_id": "hook:Qwen2Transformer::createAttention",
+      "entry_status": "verified",
+      "owner_class": "Qwen2Transformer",
+      "code": "Tensor Qwen2Transformer::createAttention(const int layer_id, int seq_len,\n                                         int n_heads, int head_dim,\n                                         Tensor query, Tensor key,\n                                         Tensor value) {\n\n  // Q layer (qwen2 uses bias on Q/K/V)\n  LayerHandle wq(createLayer(\n    \"fully_connected\",\n    {withKey(\"name\", \"layer\" + std::to_string(layer_id) + \"_wq\"),\n     withKey(\"unit\", head_dim * n_heads), withKey(\"disable_bias\", \"false\"),\n     withKey(\"weight_initializer\", \"ones\")}));\n  Tensor q = wq(query);\n\n  // K layer\n  LayerHandle wk(createLayer(\n    \"fully_connected\",\n    {withKey(\"name\", \"layer\" + std::to_string(layer_id) + \"_wk\"),\n     withKey(\"unit\", head_dim * n_heads / GQA_SIZE),\n     withKey(\"disable_bias\", \"false\"), withKey(\"weight_initializer\", \"ones\")}));\n  Tensor k = wk(key);\n\n  // V layer\n  LayerHandle wv(createLayer(\n    \"fully_connected\",\n    {withKey(\"name\", \"layer\" + std::to_string(layer_id) + \"_wv\"),\n     withKey(\"unit\", head_dim * n_heads / GQA_SIZE),\n     withKey(\"disable_bias\", \"false\"), withKey(\"weight_initializer\", \"ones\")}));\n  Tensor v = wv(value);\n\n  // External KV cache placeholders (per-layer). Storage is owned by the host\n  // (KVCacheManager) and bound at runtime via setExternalTensors.\n  auto [cache_k, cache_v] = createKVCachePlaceholders(layer_id, n_heads);\n\n  // Attention core layer\n  LayerHandle mha(createLayer(\n    \"mha_core\",\n    {withKey(\"name\", \"layer\" + std::to_string(layer_id) + \"_attention\"),\n     withKey(\"num_heads\", n_heads), withKey(\"num_heads_kv\", n_heads / GQA_SIZE),\n     withKey(\"max_timestep\", std::to_string(MAX_SEQ_LEN)),\n     withKey(\"sliding_window\", SLIDING_WINDOW),\n     withKey(\"rope_theta\", ROPE_THETA),\n     withKey(\"max_position_embeddings\", MAX_POSITION_EMBEDDINGS),\n     withKey(\"max_new_tokens\", std::to_string(NUM_TO_GENERATE)),\n     withKey(\"is_causal\", IS_CAUSAL ? \"true\" : \"false\")}));\n  Tensor a = mha({q, k, v, cache_k, cache_v});\n\n  // O layer\n  LayerHandle wo(createLayer(\n    \"fully_connected\",\n    {withKey(\"name\", \"layer\" + std::to_string(layer_id) + \"_attention_out\"),\n     withKey(\"unit\", DIM), withKey(\"disable_bias\", \"true\"),\n     withKey(\"weight_initializer\", \"ones\")}));\n  return wo(a);\n}",
+      "features": [
+        "attn_gqa_rope",
+        "qkv_bias",
+        "rope_default"
+      ],
+      "new": [],
+      "examples": []
+    },
+    "createMlp": {
+      "hook": "createMlp",
+      "action": "inherit",
+      "state": "reuse",
+      "entry_id": "hook:Transformer::createMlp",
+      "entry_status": "verified",
+      "owner_class": "Transformer",
+      "code": "/**\n * @brief Create the default feed-forward subgraph.\n */\nTensor Transformer::createMlp(const int layer_id, int dim, int hidden_dim,\n                              Tensor input) {\n\n  LayerHandle ffn_up(createLayer(\n    \"fully_connected\",\n    {withKey(\"name\", \"layer\" + std::to_string(layer_id) + \"_ffn_up\"),\n     withKey(\"unit\", hidden_dim), withKey(\"disable_bias\", \"true\"),\n     withKey(\"weight_initializer\", \"ones\")}));\n  Tensor up = ffn_up(input);\n\n  LayerHandle ffn_gate(createLayer(\n    \"fully_connected\",\n    {withKey(\"name\", \"layer\" + std::to_string(layer_id) + \"_ffn_gate\"),\n     withKey(\"unit\", hidden_dim), withKey(\"disable_bias\", \"true\"),\n     withKey(\"weight_initializer\", \"ones\")}));\n  Tensor gate = ffn_gate(input);\n\n  /// @note nntrainer binary stores mlp weights in up, gate order.\n  /// For backward compatibility,\n  /// * layers are in up, gate order\n  /// * swiglu input[0] = gate\n  /// * swiglu input[1] = up\n  LayerHandle swiglu(createLayer(\n    \"swiglu\",\n    {withKey(\"name\", \"layer\" + std::to_string(layer_id) + \"_ffn_swiglu\")}));\n  Tensor act = swiglu({up, gate}, {1, 0});\n\n  LayerHandle ffn_down(createLayer(\n    \"fully_connected\",\n    {withKey(\"name\", \"layer\" + std::to_string(layer_id) + \"_ffn_down\"),\n     withKey(\"unit\", dim), withKey(\"disable_bias\", \"true\"),\n     withKey(\"weight_initializer\", \"ones\")}));\n  return ffn_down(act);\n}",
+      "features": [
+        "mlp_gated_silu"
+      ],
+      "new": [],
+      "examples": []
+    }
+  },
+  "converter_action": "reuse",
+  "converter_entry": "converter:res/qwen2/qwen2-0.5b/weight_converter.py",
+  "converter_status": "verified",
+  "whole_model": null,
+  "tensors": {
+    "embed_tokens.weight": [
+      151936,
+      896
+    ],
+    "layers.*.input_layernorm.weight": [
+      896
+    ],
+    "layers.*.mlp.down_proj.weight": [
+      896,
+      4864
+    ],
+    "layers.*.mlp.gate_proj.weight": [
+      4864,
+      896
+    ],
+    "layers.*.mlp.up_proj.weight": [
+      4864,
+      896
+    ],
+    "layers.*.post_attention_layernorm.weight": [
+      896
+    ],
+    "layers.*.self_attn.k_proj.bias": [
+      128
+    ],
+    "layers.*.self_attn.k_proj.weight": [
+      128,
+      896
+    ],
+    "layers.*.self_attn.o_proj.weight": [
+      896,
+      896
+    ],
+    "layers.*.self_attn.q_proj.bias": [
+      896
+    ],
+    "layers.*.self_attn.q_proj.weight": [
+      896,
+      896
+    ],
+    "layers.*.self_attn.v_proj.bias": [
+      128
+    ],
+    "layers.*.self_attn.v_proj.weight": [
+      128,
+      896
+    ],
+    "norm.weight": [
+      896
+    ]
+  },
+  "tensor_counts": {
+    "embed_tokens.weight": 1,
+    "layers.*.input_layernorm.weight": 24,
+    "layers.*.mlp.down_proj.weight": 24,
+    "layers.*.mlp.gate_proj.weight": 24,
+    "layers.*.mlp.up_proj.weight": 24,
+    "layers.*.post_attention_layernorm.weight": 24,
+    "layers.*.self_attn.k_proj.bias": 24,
+    "layers.*.self_attn.k_proj.weight": 24,
+    "layers.*.self_attn.o_proj.weight": 24,
+    "layers.*.self_attn.q_proj.bias": 24,
+    "layers.*.self_attn.q_proj.weight": 24,
+    "layers.*.self_attn.v_proj.bias": 24,
+    "layers.*.self_attn.v_proj.weight": 24,
+    "norm.weight": 1
+  },
+  "tensors_whole_model": false,
+  "known_layer_types": [
+    "causal_conv1d",
+    "custom_multiply",
+    "deberta_attention",
+    "embedding_layer",
+    "embedding_normalize",
+    "embedding_pooling",
+    "gpt_oss_moe",
+    "gpt_oss_moe_slim_cached",
+    "lm_head",
+    "logit_softcapping",
+    "mha_core",
+    "moe_cached_slim",
+    "moe_slim",
+    "per_layer_slice",
+    "qkv_layer",
+    "qwen_moe",
+    "reshaped_rms_norm",
+    "rms_norm",
+    "rms_reverse_norm",
+    "scalar_multiply",
+    "shared_fully_connected",
+    "swiglu",
+    "tie_word_embeddings"
+  ],
+  "core_layer_types": [
+    "activation",
+    "add",
+    "addition",
+    "attention",
+    "backbone_nnstreamer",
+    "backbone_tflite",
+    "batch_normalization",
+    "cast",
+    "centroid_knn",
+    "channel_shuffle",
+    "concat",
+    "constant_derivative",
+    "conv1d",
+    "conv2d",
+    "conv2dtranspose",
+    "cos",
+    "cross",
+    "cross_sigmoid",
+    "cross_softmax",
+    "depthwiseconv2d",
+    "divide",
+    "dropout",
+    "embedding",
+    "flatten",
+    "fully_connected",
+    "gather",
+    "gru",
+    "grucell",
+    "identity",
+    "input",
+    "kld",
+    "layer_normalization",
+    "lstm",
+    "lstmcell",
+    "matmul",
+    "mol_attention",
+    "mse",
+    "multi_head_attention",
+    "multiout",
+    "multiply",
+    "negative",
+    "permute",
+    "pooling2d",
+    "positional_encoding",
+    "pow",
+    "preprocess_flip",
+    "preprocess_l2norm",
+    "preprocess_translate",
+    "reduce_mean",
+    "reduce_sum",
+    "reshape",
+    "rmsnorm",
+    "rnn",
+    "rnncell",
+    "sin",
+    "slice",
+    "split",
+    "sqrt",
+    "subtract",
+    "swiglu",
+    "tan",
+    "time_dist",
+    "transpose",
+    "upsample2d",
+    "weight",
+    "zoneout_lstmcell"
+  ],
+  "layer_classes": {
+    "causal_conv1d": "CausalConv1DLayer",
+    "custom_multiply": "CustomMultiplyLayer",
+    "deberta_attention": "MaxRelativePositions",
+    "embedding_layer": "QuantizedLutPath",
+    "embedding_normalize": "EmbeddingNormalizeLayer",
+    "embedding_pooling": "WordEmbeddingDimension",
+    "gpt_oss_moe": "GptOssMoELayer",
+    "gpt_oss_moe_slim_cached": "CachedSlimGptOssMoELayer",
+    "lm_head": "LmHeadLayer",
+    "logit_softcapping": "LogitSoftcapActivation",
+    "mha_core": "NumHeads_KV",
+    "moe_cached_slim": "CachedSlimMoELayer",
+    "moe_slim": "SlimMoELayer",
+    "per_layer_slice": "LayerIndex",
+    "qkv_layer": "QUnit",
+    "qwen_moe": "MoELayer",
+    "reshaped_rms_norm": "ReshapedRMSNormLayer",
+    "rms_norm": "RMSNormLayer",
+    "rms_reverse_norm": "final",
+    "scalar_multiply": "ScalarMultiplier",
+    "shared_fully_connected": "SharedMode",
+    "swiglu": "SwiGLULayer",
+    "tie_word_embeddings": "TieWordEmbedding"
+  },
+  "learned": {},
+  "other_config": {}
+}

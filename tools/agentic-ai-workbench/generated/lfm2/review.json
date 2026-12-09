@@ -1,0 +1,1223 @@
+{
+  "version": 1,
+  "model": "LiquidAI/LFM2-350M",
+  "architecture": "Lfm2ForCausalLM",
+  "slug": "lfm2",
+  "out_dir": "c:\\Users\\Prachi Thakur\\Downloads\\nntrainer\\tools\\agentic-ai-workbench\\generated\\lfm2",
+  "review_path": "c:\\Users\\Prachi Thakur\\Downloads\\nntrainer\\tools\\agentic-ai-workbench\\generated\\lfm2\\review.json",
+  "created_at": "2026-11-29T20:56:20+00:00",
+  "updated_at": "2026-12-07T06:50:44+00:00",
+  "generator": "copied from the code bank (whole-model match); weight converter: claude-cli",
+  "attempts": 1,
+  "classes": {
+    "transformer": "Lfm2WorkbenchTransformer",
+    "causallm": "Lfm2WorkbenchCausalLM"
+  },
+  "files": {
+    "layers/causal_conv1d_train_layer.cpp": "c:\\Users\\Prachi Thakur\\Downloads\\nntrainer\\tools\\agentic-ai-workbench\\generated\\lfm2\\layers\\causal_conv1d_train_layer.cpp",
+    "layers/causal_conv1d_train_layer.h": "c:\\Users\\Prachi Thakur\\Downloads\\nntrainer\\tools\\agentic-ai-workbench\\generated\\lfm2\\layers\\causal_conv1d_train_layer.h",
+    "layers/custom_multiply_train_layer.cpp": "c:\\Users\\Prachi Thakur\\Downloads\\nntrainer\\tools\\agentic-ai-workbench\\generated\\lfm2\\layers\\custom_multiply_train_layer.cpp",
+    "layers/custom_multiply_train_layer.h": "c:\\Users\\Prachi Thakur\\Downloads\\nntrainer\\tools\\agentic-ai-workbench\\generated\\lfm2\\layers\\custom_multiply_train_layer.h",
+    "lfm2_causallm_workbench.cpp": "c:\\Users\\Prachi Thakur\\Downloads\\nntrainer\\tools\\agentic-ai-workbench\\generated\\lfm2\\lfm2_causallm_workbench.cpp",
+    "lfm2_causallm_workbench.h": "c:\\Users\\Prachi Thakur\\Downloads\\nntrainer\\tools\\agentic-ai-workbench\\generated\\lfm2\\lfm2_causallm_workbench.h",
+    "meson.build": "c:\\Users\\Prachi Thakur\\Downloads\\nntrainer\\tools\\agentic-ai-workbench\\generated\\lfm2\\meson.build",
+    "register_lfm2_workbench.cpp": "c:\\Users\\Prachi Thakur\\Downloads\\nntrainer\\tools\\agentic-ai-workbench\\generated\\lfm2\\register_lfm2_workbench.cpp",
+    "res/config.json": "c:\\Users\\Prachi Thakur\\Downloads\\nntrainer\\tools\\agentic-ai-workbench\\generated\\lfm2\\res\\config.json",
+    "res/generation_config.json": "c:\\Users\\Prachi Thakur\\Downloads\\nntrainer\\tools\\agentic-ai-workbench\\generated\\lfm2\\res\\generation_config.json",
+    "res/nntr_config.json": "c:\\Users\\Prachi Thakur\\Downloads\\nntrainer\\tools\\agentic-ai-workbench\\generated\\lfm2\\res\\nntr_config.json",
+    "weight_converter.py": "c:\\Users\\Prachi Thakur\\Downloads\\nntrainer\\tools\\agentic-ai-workbench\\generated\\lfm2\\weight_converter.py"
+  },
+  "checklist": {
+    "source": "Hub safetensors headers",
+    "fully_explained": true,
+    "ticked": [
+      {
+        "id": "embedding",
+        "label": "Token embedding",
+        "source": "builtin",
+        "from": [
+          "base"
+        ],
+        "uncertain": false,
+        "hooks": [
+          "constructModel"
+        ]
+      },
+      {
+        "id": "decoder_stack",
+        "label": "Stack of causal decoder layers",
+        "source": "builtin",
+        "from": [
+          "base"
+        ],
+        "uncertain": false,
+        "hooks": [
+          "constructModel"
+        ]
+      },
+      {
+        "id": "lm_head_tied",
+        "label": "LM head tied to the embedding",
+        "source": "builtin",
+        "from": [
+          "base"
+        ],
+        "uncertain": false,
+        "hooks": [
+          "constructModel"
+        ]
+      },
+      {
+        "id": "rope_default",
+        "label": "Standard RoPE (no scaling)",
+        "source": "builtin",
+        "from": [
+          "base"
+        ],
+        "uncertain": false,
+        "hooks": [
+          "createAttention"
+        ]
+      },
+      {
+        "id": "sliding_window_off",
+        "label": "No sliding window",
+        "source": "builtin",
+        "from": [
+          "base"
+        ],
+        "uncertain": false,
+        "hooks": []
+      },
+      {
+        "id": "lfm2_model",
+        "label": "LFM2 (convolution + attention hybrid) -- whole model",
+        "source": "builtin",
+        "from": [
+          "lfm2"
+        ],
+        "uncertain": false,
+        "hooks": [
+          "constructModel",
+          "createTransformerDecoderBlock",
+          "createAttention",
+          "createMlp"
+        ]
+      }
+    ],
+    "new_parts": []
+  },
+  "validation": {
+    "ok": true,
+    "errors": [],
+    "warnings": [],
+    "new_layer_types": []
+  },
+  "parts": [
+    {
+      "id": "constructModel",
+      "kind": "hook",
+      "hook": "constructModel",
+      "action": "copy",
+      "plan_state": "needs_verification",
+      "needs_review": true,
+      "source_entry": "model:lfm2",
+      "source_status": "approved",
+      "class": "",
+      "file": "lfm2_workbench_causallm.cpp",
+      "features": [
+        "decoder_stack",
+        "embedding",
+        "lfm2_model",
+        "lm_head_tied"
+      ],
+      "evidence": [],
+      "start_from": [],
+      "learned_feature": null,
+      "hf_reference": "@auto_docstring\nclass Lfm2Model(Lfm2PreTrainedModel):\n    def __init__(self, config: Lfm2Config):\n        super().__init__(config)\n        self.padding_idx = config.pad_token_id\n        self.vocab_size = config.vocab_size\n\n        self.embed_tokens = nn.Embedding(config.vocab_size, config.hidden_size, self.padding_idx)\n        self.layers = nn.ModuleList(\n            [Lfm2DecoderLayer(config, layer_idx) for layer_idx in range(config.num_hidden_layers)]\n        )\n        self.rotary_emb = Lfm2RotaryEmbedding(config=config)\n        self.gradient_checkpointing = False\n        self.embedding_norm = Lfm2RMSNorm(config.hidden_size, eps=config.norm_eps)\n\n        # Initialize weights and apply final processing\n        self.post_init()\n\n    @merge_with_config_defaults\n    @capture_outputs\n    @auto_docstring\n    def forward(\n        self,\n        input_ids: torch.LongTensor | None = None,\n        attention_mask: torch.Tensor | None = None,\n        position_ids: torch.LongTensor | None = None,\n        past_key_values: Cache | None = None,\n        inputs_embeds: torch.FloatTensor | None = None,\n        use_cache: bool | None = None,\n        **kwargs: Unpack[TransformersKwargs],\n    ) -> BaseModelOutputWithPast:\n        if (input_ids is None) ^ (inputs_embeds is not None):\n            raise ValueError(\"You must specify exactly one of input_ids or inputs_embeds\")\n\n        if inputs_embeds is None:\n            inputs_embeds = self.embed_tokens(input_ids)\n\n        if use_cache and past_key_values is None:\n            past_key_values = DynamicCache(config=self.config)\n\n        if position_ids is None:\n            past_seen_tokens = past_key_values.get_seq_length() if past_key_values is not None else 0\n            position_ids = torch.arange(inputs_embeds.shape[1], device=inputs_embeds.device) + past_seen_tokens\n            position_ids = position_ids.unsqueeze(0)\n\n        if not isinstance(causal_mask_mapping := attention_mask, dict):\n            mask_kwargs = {\n                \"config\": self.config,\n                \"inputs_embeds\": inputs_embeds,\n                \"attention_mask\": attention_mask,\n                \"past_key_values\": past_key_values,\n                \"position_ids\": position_ids,\n            }\n            causal_mask_mapping = {\n                \"full_attention\": create_causal_mask(**mask_kwargs),\n                \"conv\": create_recurrent_attention_mask(**mask_kwargs),\n            }\n\n        hidden_states = inputs_embeds\n        position_embeddings = self.rotary_emb(hidden_states, position_ids=position_ids)\n\n        # decoder layers\n        for i, decoder_layer in enumerate(self.layers[: self.config.num_hidden_layers]):\n            hidden_states = decoder_layer(\n                hidden_states,\n                attention_mask=causal_mask_mapping[self.config.layer_types[i]],\n                position_embeddings=position_embeddings,\n                position_ids=position_ids,\n                past_key_values=past_key_values,\n                **kwargs,\n            )\n\n        hidden_states = self.embedding_norm(hidden_states)\n\n        return BaseModelOutputWithPast(\n            last_hidden_state=hidden_states,\n            past_key_values=past_key_values,\n        )\n",
+      "code": "",
+      "base_code": "",
+      "entry_id": "model:lfm2",
+      "status": "verified"
+    },
+    {
+      "id": "createTransformerDecoderBlock",
+      "kind": "hook",
+      "hook": "createTransformerDecoderBlock",
+      "action": "copy",
+      "plan_state": "needs_verification",
+      "needs_review": true,
+      "source_entry": "model:lfm2",
+      "source_status": "approved",
+      "class": "",
+      "file": "lfm2_workbench_causallm.cpp",
+      "features": [
+        "lfm2_model"
+      ],
+      "evidence": [],
+      "start_from": [],
+      "learned_feature": null,
+      "hf_reference": "class Lfm2DecoderLayer(GradientCheckpointingLayer):\n    def __init__(self, config: Lfm2Config, layer_idx: int):\n        super().__init__()\n        self.is_attention_layer = config.layer_types[layer_idx] == \"full_attention\"\n\n        if self.is_attention_layer:\n            self.self_attn = Lfm2Attention(config, layer_idx)\n        else:\n            self.conv = Lfm2ShortConv(config, layer_idx)\n        self.feed_forward = Lfm2MLP(config)\n        self.operator_norm = Lfm2RMSNorm(config.hidden_size, eps=config.norm_eps)\n        self.ffn_norm = Lfm2RMSNorm(config.hidden_size, eps=config.norm_eps)\n\n    def forward(\n        self,\n        hidden_states: torch.Tensor,\n        position_embeddings: tuple[torch.Tensor, torch.Tensor] | None = None,\n        attention_mask: torch.Tensor | None = None,\n        position_ids: torch.LongTensor | None = None,\n        past_key_values: Cache | None = None,\n        **kwargs,\n    ) -> torch.Tensor:\n        residual = hidden_states\n        if self.is_attention_layer:\n            hidden_states, _ = self.self_attn(\n                hidden_states=self.operator_norm(hidden_states),\n                position_embeddings=position_embeddings,\n                attention_mask=attention_mask,\n                position_ids=position_ids,\n                past_key_values=past_key_values,\n                **kwargs,\n            )\n        else:\n            hidden_states = self.conv(\n                hidden_states=self.operator_norm(hidden_states),\n                past_key_values=past_key_values,\n                attention_mask=attention_mask,\n                seq_idx=kwargs.get(\"seq_idx\"),\n            )\n        hidden_states = hidden_states + residual\n        hidden_states = hidden_states + self.feed_forward(self.ffn_norm(hidden_states))\n\n        return hidden_states\n",
+      "code": "",
+      "base_code": "",
+      "entry_id": "model:lfm2",
+      "status": "verified"
+    },
+    {
+      "id": "createAttention",
+      "kind": "hook",
+      "hook": "createAttention",
+      "action": "copy",
+      "plan_state": "needs_verification",
+      "needs_review": true,
+      "source_entry": "model:lfm2",
+      "source_status": "approved",
+      "class": "",
+      "file": "lfm2_workbench_causallm.cpp",
+      "features": [
+        "lfm2_model",
+        "rope_default"
+      ],
+      "evidence": [],
+      "start_from": [],
+      "learned_feature": null,
+      "hf_reference": "@use_kernelized_func(apply_rotary_pos_emb)\nclass Lfm2Attention(nn.Module):\n    \"\"\"Multi-headed attention from 'Attention Is All You Need' paper\"\"\"\n\n    def __init__(self, config: Lfm2Config, layer_idx: int):\n        super().__init__()\n        self.config = config\n        self.layer_idx = layer_idx\n        self.head_dim = getattr(config, \"head_dim\", config.hidden_size // config.num_attention_heads)\n        self.num_key_value_groups = config.num_attention_heads // config.num_key_value_heads\n        self.scaling = self.head_dim**-0.5\n        self.is_causal = True\n        self.q_proj = nn.Linear(config.hidden_size, config.num_attention_heads * self.head_dim, bias=False)\n        self.k_proj = nn.Linear(config.hidden_size, config.num_key_value_heads * self.head_dim, bias=False)\n        self.v_proj = nn.Linear(config.hidden_size, config.num_key_value_heads * self.head_dim, bias=False)\n        self.out_proj = nn.Linear(config.num_attention_heads * self.head_dim, config.hidden_size, bias=False)\n        self.q_layernorm = Lfm2RMSNorm(self.head_dim, eps=config.norm_eps)\n        self.k_layernorm = Lfm2RMSNorm(self.head_dim, eps=config.norm_eps)\n\n    def forward(\n        self,\n        hidden_states: torch.Tensor,\n        position_embeddings: tuple[torch.Tensor, torch.Tensor],\n        attention_mask: torch.Tensor | None,\n        past_key_values: Cache | None = None,\n        **kwargs,\n    ) -> tuple[torch.Tensor, torch.Tensor | None]:\n        input_shape = hidden_states.shape[:-1]\n        hidden_shape = (*input_shape, -1, self.head_dim)\n\n        query_states = self.q_layernorm(self.q_proj(hidden_states).view(*hidden_shape)).transpose(1, 2)\n        key_states = self.k_layernorm(self.k_proj(hidden_states).view(*hidden_shape)).transpose(1, 2)\n        value_states = self.v_proj(hidden_states).view(*hidden_shape).transpose(1, 2)\n\n        cos, sin = position_embeddings\n        query_states, key_states = apply_rotary_pos_emb(query_states, key_states, cos, sin)\n\n        if past_key_values is not None:\n            key_states, value_states = past_key_values.update(key_states, value_states, self.layer_idx)\n\n        attention_interface: Callable = ALL_ATTENTION_FUNCTIONS.get_interface(\n            self.config._attn_implementation, eager_attention_forward\n        )\n\n        attn_output, attn_weights = attention_interface(\n            self,\n            query_states,\n            key_states,\n            value_states,\n            attention_mask,\n            dropout=0.0,\n            scaling=self.scaling,\n            **kwargs,\n        )\n        attn_output = attn_output.reshape(*input_shape, -1).contiguous()\n        output = self.out_proj(attn_output)\n        return output, attn_weights\n",
+      "code": "",
+      "base_code": "",
+      "entry_id": "model:lfm2",
+      "status": "verified"
+    },
+    {
+      "id": "createMlp",
+      "kind": "hook",
+      "hook": "createMlp",
+      "action": "copy",
+      "plan_state": "needs_verification",
+      "needs_review": true,
+      "source_entry": "model:lfm2",
+      "source_status": "approved",
+      "class": "",
+      "file": "lfm2_workbench_causallm.cpp",
+      "features": [
+        "lfm2_model"
+      ],
+      "evidence": [],
+      "start_from": [],
+      "learned_feature": null,
+      "hf_reference": "class Lfm2MLP(nn.Module):\n    def __init__(self, config: Lfm2Config):\n        super().__init__()\n        intermediate_size = config.intermediate_size\n        if config.block_auto_adjust_ff_dim:\n            intermediate_size = int(2 * intermediate_size / 3)\n            # custom dim factor multiplier\n            if config.block_ffn_dim_multiplier is not None:\n                intermediate_size = int(config.block_ffn_dim_multiplier * intermediate_size)\n                intermediate_size = config.block_multiple_of * (\n                    (intermediate_size + config.block_multiple_of - 1) // config.block_multiple_of\n                )\n        self.w1 = nn.Linear(config.hidden_size, intermediate_size, bias=False)\n        self.w3 = nn.Linear(config.hidden_size, intermediate_size, bias=False)\n        self.w2 = nn.Linear(intermediate_size, config.hidden_size, bias=False)\n\n    def forward(self, x):\n        return self.w2(F.silu(self.w1(x)) * self.w3(x))\n",
+      "code": "",
+      "base_code": "",
+      "entry_id": "model:lfm2",
+      "status": "verified"
+    },
+    {
+      "id": "weight_converter",
+      "kind": "converter",
+      "hook": "converter",
+      "file": "weight_converter.py",
+      "action": "write",
+      "code": "# SPDX-License-Identifier: Apache-2.0\n# @file weight_converter.py\n# @brief weight conversion script for LFM2 (LiquidAI/LFM2-350M) model\n\nimport argparse\n\nimport numpy as np\nimport torch\nfrom transformers import AutoConfig, AutoModelForCausalLM\n\n\ndef tensor_to_numpy(tensor, dtype, transpose=False):\n    \"\"\"Convert torch tensor to contiguous numpy array.\"\"\"\n    if transpose:\n        tensor = tensor.permute(1, 0)\n    return np.ascontiguousarray(tensor.detach().cpu().float().numpy().astype(dtype))\n\n\ndef save_lfm2_for_nntrainer(params, config, dtype, file):\n    \"\"\"Convert and save weights as nntrainer binary format for LFM2.\"\"\"\n    np_dtype = {\"float32\": np.float32}.get(dtype, np.float32)\n\n    prefix = \"model.\" if \"model.embed_tokens.weight\" in params else \"\"\n\n    def get(name):\n        return params[prefix + name]\n\n    def save(tensor, transpose=False):\n        tensor_to_numpy(tensor, np_dtype, transpose=transpose).tofile(file)\n\n    def save_mlp(lp):\n        # nntrainer order: up (w3), gate (w1), down (w2)\n        save(get(f\"{lp}feed_forward.w3.weight\"), transpose=True)\n        save(get(f\"{lp}feed_forward.w1.weight\"), transpose=True)\n        save(get(f\"{lp}feed_forward.w2.weight\"), transpose=True)\n\n    tie = getattr(config, \"tie_word_embeddings\", True)\n\n    # embedding0 is the first weighted layer\n    save(get(\"embed_tokens.weight\"))\n\n    for i in range(config.num_hidden_layers):\n        lp = f\"layers.{i}.\"\n        lt = config.layer_types[i]\n        if lt in (\"full_attention\", \"attention\"):\n            save(get(f\"{lp}operator_norm.weight\"))\n            save(get(f\"{lp}self_attn.q_proj.weight\"), transpose=True)\n            save(get(f\"{lp}self_attn.q_layernorm.weight\"))\n            save(get(f\"{lp}self_attn.k_proj.weight\"), transpose=True)\n            save(get(f\"{lp}self_attn.k_layernorm.weight\"))\n            save(get(f\"{lp}self_attn.v_proj.weight\"), transpose=True)\n            save(get(f\"{lp}self_attn.out_proj.weight\"), transpose=True)\n            save(get(f\"{lp}ffn_norm.weight\"))\n            save_mlp(lp)\n        elif lt == \"conv\":\n            save(get(f\"{lp}operator_norm.weight\"))\n            save(get(f\"{lp}conv.in_proj.weight\"), transpose=True)\n            # HF conv weight: [C, 1, K]; tap k multiplies x_{t-(K-1-k)}.\n            # nntrainer: [K, C]; row 0 = current token, row 1 = t-1, row 2 = t-2.\n            w = get(f\"{lp}conv.conv.weight\").detach().cpu().float()\n            w = w[:, 0, :]              # [C, K]\n            w = torch.flip(w, dims=[1])  # index 0 = current token\n            w = w.permute(1, 0)         # [K, C]\n            np.ascontiguousarray(w.numpy().astype(np_dtype)).tofile(file)\n            save(get(f\"{lp}conv.out_proj.weight\"), transpose=True)\n            save(get(f\"{lp}ffn_norm.weight\"))\n            save_mlp(lp)\n        else:\n            raise ValueError(f\"Unsupported layer type: {lt}\")\n\n    save(get(\"embedding_norm.weight\"))\n\n    if not tie:\n        save(params[\"lm_head.weight\"], transpose=True)\n\n\ndef parse_args():\n    parser = argparse.ArgumentParser()\n    parser.add_argument(\"--model_path\", type=str, default=\"LiquidAI/LFM2-350M\",\n                        help=\"Hugging Face model path or local model directory\")\n    parser.add_argument(\"--output_name\", type=str,\n                        default=\"./nntr_lfm2_350m_fp32.bin\",\n                        help=\"Output weight file path\")\n    parser.add_argument(\"--data_type\", type=str, default=\"float32\",\n                        choices=[\"float32\"], help=\"Output data type\")\n    return parser.parse_args()\n\n\ndef main():\n    args = parse_args()\n    config = AutoConfig.from_pretrained(args.model_path)\n    model = AutoModelForCausalLM.from_pretrained(\n        args.model_path, torch_dtype=torch.float32, trust_remote_code=True\n    )\n    model.eval()\n    params = model.state_dict()\n\n    with open(args.output_name, \"wb\") as f:\n        save_lfm2_for_nntrainer(params, config, args.data_type, f)\n    print(f\"Saved binary: {args.output_name}\")\n\n\nif __name__ == \"__main__\":\n    main()\n",
+      "source_entry": "",
+      "source_status": "",
+      "needs_review": true,
+      "status": "verified",
+      "entry_id": "converter:workbench/lfm2@95972a9edf"
+    }
+  ],
+  "compile": {
+    "at": "2026-12-07T06:48:48+00:00",
+    "files": [
+      "causal_conv1d_train_layer.cpp",
+      "custom_multiply_train_layer.cpp",
+      "lfm2_causallm_workbench.cpp",
+      "register_lfm2_workbench.cpp"
+    ],
+    "compiler": "g++-13 (Docker)",
+    "mode": "the Docker build",
+    "status": "ok",
+    "ok": true,
+    "errors": [],
+    "log": "$ compile causal_conv1d_train_layer.cpp (exit 0)\n\n\n$ compile custom_multiply_train_layer.cpp (exit 0)\n\n\n$ compile lfm2_causallm_workbench.cpp (exit 0)\n\n\n$ compile register_lfm2_workbench.cpp (exit 0)\n",
+    "files_hash": "9daf02430d9eeb09"
+  },
+  "verify": {
+    "at": "2026-12-07T06:49:40+00:00",
+    "files_hash": "56d0017c3ec0ee89",
+    "atol": 0.01,
+    "ok": true,
+    "host": "docker",
+    "host_label": "Docker (Ubuntu 24.04, gcc-13)",
+    "fixture": {
+      "fixture": "C:\\Users\\Prachi Thakur\\Downloads\\nntrainer\\tools\\agentic-ai-workbench\\generated\\lfm2\\verify\\fixture\\lfm2_tiny",
+      "converter_fn": "save_lfm2_for_nntrainer",
+      "argmax": 2,
+      "max_abs_logit": 3.2318949699401855,
+      "tokens": [
+        2,
+        14,
+        24,
+        17
+      ],
+      "layers": 2,
+      "params": 129568
+    },
+    "max_abs_diff": 0.000238060951,
+    "argmax_got": 2,
+    "argmax_ref": 2,
+    "tokens_got": [
+      2,
+      14,
+      24,
+      17
+    ],
+    "tokens_ref": [
+      2,
+      14,
+      24,
+      17
+    ],
+    "n_logits": 32,
+    "n_ref": 32,
+    "tokens_match": true,
+    "argmax_match": true,
+    "status": "passed",
+    "marked_verified": [
+      "model:lfm2",
+      "converter:workbench/lfm2@95972a9edf"
+    ],
+    "log": "Running main() from ./googletest/src/gtest_main.cc\n[==========] Running 2 tests from 1 test suite.\n[----------] Global test environment set-up.\n[----------] 2 tests from WorkbenchVerify\n[ RUN      ] WorkbenchVerify.FP32MatchesHFReference\n[DETERMINISM] DETDEF_MARKER_F arm=fast-NONDETERMINISTIC image_bundle=0 window_max=0\n[       OK ] WorkbenchVerify.FP32MatchesHFReference (82 ms)\n[ RUN      ] WorkbenchVerify.Report\nWORKBENCH_RESULT {\"max_abs_diff\":0.000238060951,\"n_logits\":32,\"n_ref\":32,\"argmax_got\":2,\"argmax_ref\":2,\"tokens_got\":[2,14,24,17],\"tokens_ref\":[2,14,24,17],\"logits_got\":[0,0.0141388271,3.23191309,-2.78964806,2.24093556,1.03438282,-2.54814243,0.10776002,0.849337101,0.99564451,-0.0491745695,1.84596944,0.582728326,-1.24965942,-0.378741294,-1.33024895,1.78839469,0.751568973,-1.88092053,-1.42286694,1.39171731,-0.441821933,-0.16398561,-0.802206397,1.13440025,1.2451911,-0.00937568117,-0.073941879,-1.22135961,-0.418053329,-0.231154084,0.942783713]}\n[       OK ] WorkbenchVerify.Report (55 ms)\n[----------] 2 tests from WorkbenchVerify (138 ms total)\n\n[----------] Global test environment tear-down\n[==========] 2 tests from 1 test suite ran. (138 ms total)\n[  PASSED  ] 2 tests."
+  },
+  "files_hash": "9daf02430d9eeb09",
+  "training_readiness": {
+    "status": "ready",
+    "layers": [
+      {
+        "type": "addition",
+        "where": "nntrainer",
+        "class": "AdditionLayer",
+        "derivative": "implemented",
+        "gradient": "empty",
+        "ok": true,
+        "note": ""
+      },
+      {
+        "type": "causal_conv1d",
+        "where": "causallm",
+        "class": "CausalConv1DLayer",
+        "derivative": "throws",
+        "gradient": "throws",
+        "ok": true,
+        "note": "inference only: training creates causal_conv1d_train (CausalConv1DTrainLayer)",
+        "training": "causal_conv1d_train"
+      },
+      {
+        "type": "causal_conv1d_train",
+        "where": "generated",
+        "class": "CausalConv1DTrainLayer",
+        "derivative": "implemented",
+        "gradient": "implemented",
+        "ok": true,
+        "note": "the training variant of causal_conv1d"
+      },
+      {
+        "type": "custom_multiply",
+        "where": "causallm",
+        "class": "CustomMultiplyLayer",
+        "derivative": "implemented",
+        "gradient": "none",
+        "ok": true,
+        "note": "inference only: training creates custom_multiply_train (CustomMultiplyTrainLayer)",
+        "inputs": "freed",
+        "training": "custom_multiply_train"
+      },
+      {
+        "type": "custom_multiply_train",
+        "where": "generated",
+        "class": "CustomMultiplyTrainLayer",
+        "derivative": "implemented",
+        "gradient": "empty",
+        "ok": true,
+        "note": "the training variant of custom_multiply"
+      },
+      {
+        "type": "embedding_layer",
+        "where": "causallm",
+        "class": "EmbeddingLayer",
+        "derivative": "throws",
+        "gradient": "empty",
+        "ok": true,
+        "note": "first layer: no input gradient needed (frozen)"
+      },
+      {
+        "type": "fully_connected",
+        "where": "nntrainer",
+        "class": "FullyConnectedLayer",
+        "derivative": "implemented",
+        "gradient": "implemented",
+        "ok": true,
+        "note": ""
+      },
+      {
+        "type": "input",
+        "where": "nntrainer",
+        "class": "InputLayer",
+        "derivative": "throws",
+        "gradient": "empty",
+        "ok": true,
+        "note": "first layer: no input gradient needed (frozen)"
+      },
+      {
+        "type": "mha_core",
+        "where": "causallm",
+        "class": "MHACoreLayer",
+        "derivative": "implemented",
+        "gradient": "empty",
+        "ok": true,
+        "note": ""
+      },
+      {
+        "type": "reshaped_rms_norm",
+        "where": "causallm",
+        "class": "ReshapedRMSNormLayer",
+        "derivative": "implemented",
+        "gradient": "implemented",
+        "ok": true,
+        "note": "can also train with lora_train_norms"
+      },
+      {
+        "type": "rms_norm",
+        "where": "causallm",
+        "class": "RMSNormLayer",
+        "derivative": "implemented",
+        "gradient": "implemented",
+        "ok": true,
+        "note": "can also train with lora_train_norms"
+      },
+      {
+        "type": "split",
+        "where": "nntrainer",
+        "class": "SplitLayer",
+        "derivative": "implemented",
+        "gradient": "empty",
+        "ok": true,
+        "note": ""
+      },
+      {
+        "type": "swiglu",
+        "where": "nntrainer",
+        "class": "SwiGLULayer",
+        "derivative": "implemented",
+        "gradient": "empty",
+        "ok": true,
+        "note": ""
+      },
+      {
+        "type": "tie_word_embeddings",
+        "where": "nntrainer",
+        "class": "TieWordEmbedding",
+        "derivative": "implemented",
+        "gradient": "implemented",
+        "ok": true,
+        "note": ""
+      }
+    ],
+    "wiring": [],
+    "attention": [],
+    "blockers": [],
+    "stage2": [],
+    "loss": "full_sequence",
+    "lora_targets": [
+      "conv_in_proj",
+      "conv_out_proj",
+      "ffn_down",
+      "ffn_gate",
+      "ffn_up",
+      "wk",
+      "wo",
+      "wq",
+      "wv"
+    ],
+    "summary": "Ready for LoRA fine-tuning",
+    "methods": [
+      "Lfm2WorkbenchCausalLM::constructModel",
+      "Lfm2WorkbenchCausalLM::getGeneratedIds",
+      "Lfm2WorkbenchCausalLM::getModel",
+      "Lfm2WorkbenchCausalLM::loadEmbeddingWeight",
+      "Lfm2WorkbenchCausalLM::load_weight",
+      "Lfm2WorkbenchCausalLM::lookupEmbedding",
+      "Lfm2WorkbenchCausalLM::registerCustomLayers",
+      "Lfm2WorkbenchCausalLM::run",
+      "Lfm2WorkbenchCausalLM::run_with_embeddings",
+      "Lfm2WorkbenchCausalLM::setupParameters",
+      "Lfm2WorkbenchTransformer::createAttention",
+      "Lfm2WorkbenchTransformer::createConvBlock",
+      "Lfm2WorkbenchTransformer::registerCustomLayers",
+      "Lfm2WorkbenchTransformer::setupLfm2Parameters",
+      "Transformer::createMlp (inherited)",
+      "Transformer::createTransformerDecoderBlock (inherited)"
+    ],
+    "files_hash": "9daf02430d9eeb09",
+    "checked_at": "2026-12-07T06:50:46+00:00"
+  },
+  "other_config": {},
+  "summary": {
+    "reuse": 5,
+    "to_review": 0,
+    "checks_passed": true
+  },
+  "compile_ready": {
+    "ok": true,
+    "why": "ready to compile"
+  },
+  "backward": {
+    "causal_conv1d": {
+      "at": "2026-12-06T18:35:35+00:00",
+      "ok": true,
+      "status": "passed",
+      "attempts": 1,
+      "base_class": "CausalConv1DLayer",
+      "base_entry": "layer:causal_conv1d",
+      "class": "CausalConv1DTrainLayer",
+      "train_type": "causal_conv1d_train",
+      "files": {
+        "causal_conv1d_train_layer.h": "c:\\Users\\Prachi Thakur\\Downloads\\nntrainer\\tools\\agentic-ai-workbench\\generated\\lfm2\\layers\\causal_conv1d_train_layer.h",
+        "causal_conv1d_train_layer.cpp": "c:\\Users\\Prachi Thakur\\Downloads\\nntrainer\\tools\\agentic-ai-workbench\\generated\\lfm2\\layers\\causal_conv1d_train_layer.cpp",
+        "causal_conv1d_train_check.json": "c:\\Users\\Prachi Thakur\\Downloads\\nntrainer\\tools\\agentic-ai-workbench\\generated\\lfm2\\layers\\causal_conv1d_train_check.json"
+      },
+      "files_hash": "b83ee563005ae076",
+      "checks": {
+        "Setup": {
+          "tensor": "layer",
+          "count": 0,
+          "bad": 0,
+          "worst": 0,
+          "note": "1 weight(s), 0 trained; 2 tensor(s); 1 output(s)",
+          "first": [],
+          "label": "finalize() and supportBackwarding()",
+          "status": "passed"
+        },
+        "TrainingForwardMatchesInference": {
+          "tensor": "output0",
+          "count": 40,
+          "bad": 0,
+          "worst": 0,
+          "note": "",
+          "first": [],
+          "label": "forwarding(training) = incremental_forwarding(0, T)",
+          "status": "passed"
+        },
+        "InputGradientMatchesFiniteDifference": {
+          "tensor": "dx0",
+          "count": 40,
+          "bad": 0,
+          "worst": 3.99612e-06,
+          "note": "",
+          "first": [],
+          "label": "calcDerivative vs finite differences",
+          "status": "passed"
+        },
+        "WeightGradientMatchesFiniteDifference": {
+          "tensor": "",
+          "count": 0,
+          "bad": 0,
+          "worst": 0,
+          "note": "no weight trains (every weight is requested with trainable=false)",
+          "first": [],
+          "label": "calcGradient vs finite differences",
+          "status": "skipped"
+        },
+        "InputGradientSurvivesBufferReuse": {
+          "tensor": "dx0",
+          "count": 40,
+          "bad": 0,
+          "worst": 0,
+          "note": "",
+          "first": [],
+          "label": "calcDerivative with dx in x's overwritten buffer",
+          "status": "passed"
+        }
+      },
+      "errors": [],
+      "log": "$ compile causal_conv1d_train_layer.cpp (exit 0)\n\n\n$ compile wb_gradcheck_causal_conv1d_train.cpp (exit 0)\n\n\n$ link wb_gradcheck_causal_conv1d_train (exit 0)\n\n\n$ gradcheck\nRunning main() from ./googletest/src/gtest_main.cc\n[==========] Running 5 tests from 1 test suite.\n[----------] Global test environment set-up.\n[----------] 5 tests from WorkbenchGradcheck\n[ RUN      ] WorkbenchGradcheck.Setup\nWORKBENCH_GRADCHECK {\"test\": \"Setup\", \"tensor\": \"layer\", \"count\": 0, \"bad\": 0, \"worst\": 0, \"note\": \"1 weight(s), 0 trained; 2 tensor(s); 1 output(s)\", \"first\": []}\n[       OK ] WorkbenchGradcheck.Setup (0 ms)\n[ RUN      ] WorkbenchGradcheck.TrainingForwardMatchesInference\nWORKBENCH_GRADCHECK {\"test\": \"TrainingForwardMatchesInference\", \"tensor\": \"output0\", \"count\": 40, \"bad\": 0, \"worst\": 0, \"note\": \"\", \"first\": []}\n[       OK ] WorkbenchGradcheck.TrainingForwardMatchesInference (0 ms)\n[ RUN      ] WorkbenchGradcheck.InputGradientMatchesFiniteDifference\nWORKBENCH_GRADCHECK {\"test\": \"InputGradientMatchesFiniteDifference\", \"tensor\": \"dx0\", \"count\": 40, \"bad\": 0, \"worst\": 3.99612e-06, \"note\": \"\", \"first\": []}\n[       OK ] WorkbenchGradcheck.InputGradientMatchesFiniteDifference (0 ms)\n[ RUN      ] WorkbenchGradcheck.WeightGradientMatchesFiniteDifference\nWORKBENCH_GRADCHECK {\"test\": \"WeightGradientMatchesFiniteDifference\", \"tensor\": \"\", \"count\": 0, \"bad\": 0, \"worst\": 0, \"note\": \"no weight trains (every weight is requested with trainable=false)\", \"first\": []}\n/work/src/tools/agentic-ai-workbench/generated/lfm2/backward/causal_conv1d/src/wb_gradcheck_causal_conv1d_train.cpp:309: Skipped\nno weight trains (every weight is requested with trainable=false)\n\n[  SKIPPED ] WorkbenchGradcheck.WeightGradientMatchesFiniteDifference (0 ms)\n[ RUN      ] WorkbenchGradcheck.InputGradientSurvivesBufferReuse\nWORKBENCH_GRADCHECK {\"test\": \"InputGradientSurvivesBufferReuse\", \"tensor\": \"dx0\", \"count\": 40, \"bad\": 0, \"worst\": 0, \"note\": \"\", \"first\": []}\n[       OK ] WorkbenchGradcheck.InputGradientSurvivesBufferReuse (0 ms)\n[----------] 5 tests from WorkbenchGradcheck (0 ms total)\n\n[----------] Global test environment tear-down\n[==========] 5 tests from 1 test suite ran. (0 ms total)\n[  PASSED  ] 4 tests.\n[  SKIPPED ] 1 test, listed below:\n[  SKIPPED ] WorkbenchGradcheck.WeightGradientMatchesFiniteDifference",
+      "approved": true,
+      "approved_by": "Prachi Thakur",
+      "approved_at": "2026-12-07T05:51:11+00:00",
+      "rejected": ""
+    },
+    "custom_multiply": {
+      "at": "2026-12-07T06:19:37+00:00",
+      "ok": true,
+      "status": "passed",
+      "attempts": 1,
+      "base_class": "CustomMultiplyLayer",
+      "base_entry": "layer:custom_multiply",
+      "class": "CustomMultiplyTrainLayer",
+      "train_type": "custom_multiply_train",
+      "files": {
+        "custom_multiply_train_layer.h": "c:\\Users\\Prachi Thakur\\Downloads\\nntrainer\\tools\\agentic-ai-workbench\\generated\\lfm2\\layers\\custom_multiply_train_layer.h",
+        "custom_multiply_train_layer.cpp": "c:\\Users\\Prachi Thakur\\Downloads\\nntrainer\\tools\\agentic-ai-workbench\\generated\\lfm2\\layers\\custom_multiply_train_layer.cpp",
+        "custom_multiply_train_check.json": "c:\\Users\\Prachi Thakur\\Downloads\\nntrainer\\tools\\agentic-ai-workbench\\generated\\lfm2\\layers\\custom_multiply_train_check.json"
+      },
+      "files_hash": "6bc0b3607be83ee0",
+      "checks": {
+        "Setup": {
+          "tensor": "layer",
+          "count": 0,
+          "bad": 0,
+          "worst": 0,
+          "note": "0 weight(s), 0 trained; 2 tensor(s); 1 output(s)",
+          "first": [],
+          "label": "finalize() and supportBackwarding()",
+          "status": "passed"
+        },
+        "TrainingForwardMatchesInference": {
+          "tensor": "output0",
+          "count": 60,
+          "bad": 0,
+          "worst": 0,
+          "note": "",
+          "first": [],
+          "label": "forwarding(training) = incremental_forwarding(0, T)",
+          "status": "passed"
+        },
+        "InputGradientMatchesFiniteDifference": {
+          "tensor": "dx1",
+          "count": 120,
+          "bad": 0,
+          "worst": 4.5335e-06,
+          "note": "",
+          "first": [],
+          "label": "calcDerivative vs finite differences",
+          "status": "passed"
+        },
+        "WeightGradientMatchesFiniteDifference": {
+          "tensor": "",
+          "count": 0,
+          "bad": 0,
+          "worst": 0,
+          "note": "no weight trains (every weight is requested with trainable=false)",
+          "first": [],
+          "label": "calcGradient vs finite differences",
+          "status": "skipped"
+        },
+        "InputGradientSurvivesBufferReuse": {
+          "tensor": "dx1",
+          "count": 120,
+          "bad": 0,
+          "worst": 0,
+          "note": "",
+          "first": [],
+          "label": "calcDerivative with dx in x's overwritten buffer",
+          "status": "passed"
+        }
+      },
+      "errors": [],
+      "log": "$ compile custom_multiply_train_layer.cpp (exit 0)\n\n\n$ compile wb_gradcheck_custom_multiply_train.cpp (exit 0)\n\n\n$ link wb_gradcheck_custom_multiply_train (exit 0)\n\n\n$ gradcheck\nRunning main() from ./googletest/src/gtest_main.cc\n[==========] Running 5 tests from 1 test suite.\n[----------] Global test environment set-up.\n[----------] 5 tests from WorkbenchGradcheck\n[ RUN      ] WorkbenchGradcheck.Setup\nWORKBENCH_GRADCHECK {\"test\": \"Setup\", \"tensor\": \"layer\", \"count\": 0, \"bad\": 0, \"worst\": 0, \"note\": \"0 weight(s), 0 trained; 2 tensor(s); 1 output(s)\", \"first\": []}\n[       OK ] WorkbenchGradcheck.Setup (0 ms)\n[ RUN      ] WorkbenchGradcheck.TrainingForwardMatchesInference\nWORKBENCH_GRADCHECK {\"test\": \"TrainingForwardMatchesInference\", \"tensor\": \"output0\", \"count\": 60, \"bad\": 0, \"worst\": 0, \"note\": \"\", \"first\": []}\n[       OK ] WorkbenchGradcheck.TrainingForwardMatchesInference (0 ms)\n[ RUN      ] WorkbenchGradcheck.InputGradientMatchesFiniteDifference\nWORKBENCH_GRADCHECK {\"test\": \"InputGradientMatchesFiniteDifference\", \"tensor\": \"dx1\", \"count\": 120, \"bad\": 0, \"worst\": 4.5335e-06, \"note\": \"\", \"first\": []}\n[       OK ] WorkbenchGradcheck.InputGradientMatchesFiniteDifference (5 ms)\n[ RUN      ] WorkbenchGradcheck.WeightGradientMatchesFiniteDifference\nWORKBENCH_GRADCHECK {\"test\": \"WeightGradientMatchesFiniteDifference\", \"tensor\": \"\", \"count\": 0, \"bad\": 0, \"worst\": 0, \"note\": \"no weight trains (every weight is requested with trainable=false)\", \"first\": []}\n/work/src/tools/agentic-ai-workbench/generated/lfm2/backward/custom_multiply/src/wb_gradcheck_custom_multiply_train.cpp:309: Skipped\nno weight trains (every weight is requested with trainable=false)\n\n[  SKIPPED ] WorkbenchGradcheck.WeightGradientMatchesFiniteDifference (0 ms)\n[ RUN      ] WorkbenchGradcheck.InputGradientSurvivesBufferReuse\nWORKBENCH_GRADCHECK {\"test\": \"InputGradientSurvivesBufferReuse\", \"tensor\": \"dx1\", \"count\": 120, \"bad\": 0, \"worst\": 0, \"note\": \"\", \"first\": []}\n[       OK ] WorkbenchGradcheck.InputGradientSurvivesBufferReuse (0 ms)\n[----------] 5 tests from WorkbenchGradcheck (7 ms total)\n\n[----------] Global test environment tear-down\n[==========] 5 tests from 1 test suite ran. (7 ms total)\n[  PASSED  ] 4 tests.\n[  SKIPPED ] 1 test, listed below:\n[  SKIPPED ] WorkbenchGradcheck.WeightGradientMatchesFiniteDifference",
+      "approved": true,
+      "approved_by": "Prachi Thakur",
+      "approved_at": "2026-12-07T06:30:05+00:00",
+      "rejected": ""
+    }
+  },
+  "verify_train": {
+    "at": "2026-12-07T06:53:06+00:00",
+    "ok": true,
+    "files_hash": "56d0017c3ec0ee89",
+    "runner_hash": "9155f615ac439420",
+    "settings": {
+      "steps": 2,
+      "seq_len": 8,
+      "lr": 1.0,
+      "adam_eps": 1.0,
+      "rank": 4,
+      "alpha": 8,
+      "b_std": 0.05,
+      "targets": [
+        "conv_in_proj",
+        "conv_out_proj",
+        "ffn_down",
+        "ffn_gate",
+        "ffn_up",
+        "wk",
+        "wo",
+        "wq",
+        "wv"
+      ],
+      "loss": "full_sequence"
+    },
+    "image": "nntr-workbench-run:lfm2-train-3e1ffcbb5fd8",
+    "steps": [
+      {
+        "step": 1,
+        "loss_nntrainer": 4.50716496,
+        "loss_torch": 4.507165392960576,
+        "loss_diff": 4.329605758357502e-07,
+        "update_rel": 1.5121158738315808e-05,
+        "worst_tensor": "layer1_wq:loraA",
+        "ok": true
+      },
+      {
+        "step": 2,
+        "loss_nntrainer": 3.01315141,
+        "loss_torch": 3.0131512970640615,
+        "loss_diff": 1.129359383789108e-07,
+        "update_rel": 1.130868903710148e-05,
+        "worst_tensor": "layer1_wq:loraA",
+        "ok": true
+      }
+    ],
+    "resume": {
+      "loss_nntrainer": 3.01315141,
+      "loss_torch": 3.0131512970640615,
+      "ok": true
+    },
+    "controls": [
+      {
+        "name": "learning rate 5% higher",
+        "update_rel": 0.05700240363340293,
+        "caught": true
+      },
+      {
+        "name": "LoRA alpha + 1",
+        "update_rel": 0.21435701343012448,
+        "caught": true
+      },
+      {
+        "name": "one adapted layer left out",
+        "update_rel": null,
+        "caught": true
+      }
+    ],
+    "mapping": [
+      {
+        "layer": "layer0_conv_in_proj",
+        "hf": "model.layers.0.conv.in_proj"
+      },
+      {
+        "layer": "layer0_conv_out_proj",
+        "hf": "model.layers.0.conv.out_proj"
+      },
+      {
+        "layer": "layer0_ffn_up",
+        "hf": "model.layers.0.feed_forward.w3"
+      },
+      {
+        "layer": "layer0_ffn_gate",
+        "hf": "model.layers.0.feed_forward.w1"
+      },
+      {
+        "layer": "layer0_ffn_down",
+        "hf": "model.layers.0.feed_forward.w2"
+      },
+      {
+        "layer": "layer1_wq",
+        "hf": "model.layers.1.self_attn.q_proj"
+      },
+      {
+        "layer": "layer1_wk",
+        "hf": "model.layers.1.self_attn.k_proj"
+      },
+      {
+        "layer": "layer1_wv",
+        "hf": "model.layers.1.self_attn.v_proj"
+      },
+      {
+        "layer": "layer1_attention_out",
+        "hf": "model.layers.1.self_attn.out_proj"
+      },
+      {
+        "layer": "layer1_ffn_up",
+        "hf": "model.layers.1.feed_forward.w3"
+      },
+      {
+        "layer": "layer1_ffn_gate",
+        "hf": "model.layers.1.feed_forward.w1"
+      },
+      {
+        "layer": "layer1_ffn_down",
+        "hf": "model.layers.1.feed_forward.w2"
+      }
+    ],
+    "tensors": 24,
+    "lora_params": 11008,
+    "tolerances": {
+      "loss_rtol": 0.0001,
+      "update_rtol": 0.001
+    },
+    "roundtrip": true,
+    "other_trainable": [],
+    "fixture_layers": 2,
+    "status": "passed",
+    "why": ""
+  },
+  "train": {
+    "id": "20261207-070036",
+    "at": "2026-12-07T07:00:39+00:00",
+    "target": "pc",
+    "device": "this PC (Intel64 Family 6 Model 183 Stepping 1, GenuineIntel, 24 logical CPUs) in Docker",
+    "image": "nntr-workbench-run:lfm2-train-3e1ffcbb5fd8",
+    "cpus": null,
+    "memory": null,
+    "ok": true,
+    "error": "",
+    "exit_code": 0,
+    "config": {
+      "epochs": 10,
+      "lr": 0.0003,
+      "rank": 8,
+      "alpha": 16,
+      "seq_len": 64,
+      "batch_size": 1,
+      "seed": 42,
+      "clip_grad": 0.0,
+      "adam_eps": 0.0,
+      "lr_decay_steps": 0,
+      "targets": [
+        "conv_in_proj",
+        "conv_out_proj",
+        "ffn_down",
+        "ffn_gate",
+        "ffn_up",
+        "wk",
+        "wo",
+        "wq",
+        "wv"
+      ],
+      "loss": "full_sequence",
+      "max_steps": 0,
+      "valid_fraction": 0.1,
+      "resume": ""
+    },
+    "data": {
+      "source": "built-in sample text",
+      "records": 5,
+      "tokens": 165,
+      "seq_len": 64,
+      "full_seq_loss": true,
+      "vocab_size": 65536,
+      "eos_id": 7,
+      "windows": 3,
+      "train": {
+        "file": "train.tokens",
+        "count": 3,
+        "trained_tokens": 164
+      },
+      "valid": null
+    },
+    "weights": "c:\\Users\\Prachi Thakur\\Downloads\\nntrainer\\tools\\agentic-ai-workbench\\generated\\lfm2\\run\\model\\nntr_lfm2_fp32.bin",
+    "memory_estimate_bytes": 3235871744,
+    "memory_limit_bytes": 8169410560,
+    "epochs": [
+      {
+        "epoch": 1,
+        "train_loss": 5.91241074,
+        "steps": 3,
+        "epoch_ms": 13706.7462,
+        "total_ms": 13706.7793,
+        "rss_kb": 1710372
+      },
+      {
+        "epoch": 2,
+        "train_loss": 3.93579292,
+        "steps": 3,
+        "epoch_ms": 13029.1609,
+        "total_ms": 26742.1649,
+        "rss_kb": 1710372
+      },
+      {
+        "epoch": 3,
+        "train_loss": 2.61200953,
+        "steps": 3,
+        "epoch_ms": 13082.2086,
+        "total_ms": 39840.4824,
+        "rss_kb": 1710372
+      },
+      {
+        "epoch": 4,
+        "train_loss": 1.6266824,
+        "steps": 3,
+        "epoch_ms": 13374.6022,
+        "total_ms": 53232.7284,
+        "rss_kb": 1710372
+      },
+      {
+        "epoch": 5,
+        "train_loss": 0.883608341,
+        "steps": 3,
+        "epoch_ms": 12228.303,
+        "total_ms": 65472.3429,
+        "rss_kb": 1710372
+      },
+      {
+        "epoch": 6,
+        "train_loss": 0.416769952,
+        "steps": 3,
+        "epoch_ms": 12384.4522,
+        "total_ms": 77862.5012,
+        "rss_kb": 1710372
+      },
+      {
+        "epoch": 7,
+        "train_loss": 0.233910516,
+        "steps": 3,
+        "epoch_ms": 12552.7383,
+        "total_ms": 90421.2237,
+        "rss_kb": 1710372
+      },
+      {
+        "epoch": 8,
+        "train_loss": 0.0932720229,
+        "steps": 3,
+        "epoch_ms": 12546.1795,
+        "total_ms": 102972.871,
+        "rss_kb": 1710372
+      },
+      {
+        "epoch": 9,
+        "train_loss": 0.0716469362,
+        "steps": 3,
+        "epoch_ms": 13195.3236,
+        "total_ms": 116173.735,
+        "rss_kb": 1710372
+      },
+      {
+        "epoch": 10,
+        "train_loss": 0.0209682155,
+        "steps": 3,
+        "epoch_ms": 12953.6715,
+        "total_ms": 129133.554,
+        "rss_kb": 1710372
+      }
+    ],
+    "steps": [
+      [
+        1,
+        1,
+        6.20851
+      ],
+      [
+        1,
+        2,
+        4.78569
+      ],
+      [
+        1,
+        3,
+        6.74303
+      ],
+      [
+        2,
+        1,
+        3.78973
+      ],
+      [
+        2,
+        2,
+        4.63476
+      ],
+      [
+        2,
+        3,
+        3.3829
+      ],
+      [
+        3,
+        1,
+        2.66266
+      ],
+      [
+        3,
+        2,
+        2.65234
+      ],
+      [
+        3,
+        3,
+        2.52103
+      ],
+      [
+        4,
+        1,
+        1.52044
+      ],
+      [
+        4,
+        2,
+        1.87833
+      ],
+      [
+        4,
+        3,
+        1.48128
+      ],
+      [
+        5,
+        1,
+        0.740434
+      ],
+      [
+        5,
+        2,
+        0.92505
+      ],
+      [
+        5,
+        3,
+        0.985341
+      ],
+      [
+        6,
+        1,
+        0.281242
+      ],
+      [
+        6,
+        2,
+        0.682079
+      ],
+      [
+        6,
+        3,
+        0.28699
+      ],
+      [
+        7,
+        1,
+        0.188496
+      ],
+      [
+        7,
+        2,
+        0.372444
+      ],
+      [
+        7,
+        3,
+        0.140792
+      ],
+      [
+        8,
+        1,
+        0.0414583
+      ],
+      [
+        8,
+        2,
+        0.195517
+      ],
+      [
+        8,
+        3,
+        0.0428406
+      ],
+      [
+        9,
+        1,
+        0.0317024
+      ],
+      [
+        9,
+        2,
+        0.121513
+      ],
+      [
+        9,
+        3,
+        0.0617255
+      ],
+      [
+        10,
+        1,
+        0.0270823
+      ],
+      [
+        10,
+        2,
+        0.0119509
+      ],
+      [
+        10,
+        3,
+        0.0238715
+      ]
+    ],
+    "summary": {
+      "steps": 30,
+      "first_loss": 6.20851,
+      "last_loss": 0.0238715,
+      "min_loss": 0.0119509,
+      "avg_steps": 6,
+      "start_avg_loss": 4.924103333333334,
+      "end_avg_loss": 0.046307600000000004,
+      "nan_step": null,
+      "train_ms": 129147.029,
+      "ms_per_step": 4304.9,
+      "tokens_per_s": 14.9,
+      "peak_rss_kb": 2870572,
+      "load_ms": 11629.6336
+    },
+    "adapter": {
+      "path": "c:\\Users\\Prachi Thakur\\Downloads\\nntrainer\\tools\\agentic-ai-workbench\\generated\\lfm2\\train\\runs\\20261207-070036\\lora_adapter.bin",
+      "json": "c:\\Users\\Prachi Thakur\\Downloads\\nntrainer\\tools\\agentic-ai-workbench\\generated\\lfm2\\train\\runs\\20261207-070036\\lora_adapter.json",
+      "bytes": 11993088,
+      "sha256": "9f3a96d5088a68809fa4f48cc5867b5c2619f9affb45a54dfe4bf9f377839014",
+      "complete": true
+    },
+    "layout_tensors": 184,
+    "files_hash": "9daf02430d9eeb09",
+    "log": "c:\\Users\\Prachi Thakur\\Downloads\\nntrainer\\tools\\agentic-ai-workbench\\generated\\lfm2\\train\\runs\\20261207-070036\\output.log",
+    "per_layer": false
+  },
+  "trains": [
+    {
+      "id": "20261207-070036",
+      "at": "2026-12-07T07:00:39+00:00",
+      "target": "pc",
+      "device": "this PC (Intel64 Family 6 Model 183 Stepping 1, GenuineIntel, 24 logical CPUs) in Docker",
+      "image": "nntr-workbench-run:lfm2-train-3e1ffcbb5fd8",
+      "cpus": null,
+      "memory": null,
+      "ok": true,
+      "error": "",
+      "exit_code": 0,
+      "config": {
+        "epochs": 10,
+        "lr": 0.0003,
+        "rank": 8,
+        "alpha": 16,
+        "seq_len": 64,
+        "batch_size": 1,
+        "seed": 42,
+        "clip_grad": 0.0,
+        "adam_eps": 0.0,
+        "lr_decay_steps": 0,
+        "targets": [
+          "conv_in_proj",
+          "conv_out_proj",
+          "ffn_down",
+          "ffn_gate",
+          "ffn_up",
+          "wk",
+          "wo",
+          "wq",
+          "wv"
+        ],
+        "loss": "full_sequence",
+        "max_steps": 0,
+        "valid_fraction": 0.1,
+        "resume": ""
+      },
+      "weights": "c:\\Users\\Prachi Thakur\\Downloads\\nntrainer\\tools\\agentic-ai-workbench\\generated\\lfm2\\run\\model\\nntr_lfm2_fp32.bin",
+      "memory_estimate_bytes": 3235871744,
+      "memory_limit_bytes": 8169410560,
+      "epochs": [
+        {
+          "epoch": 1,
+          "train_loss": 5.91241074,
+          "steps": 3,
+          "epoch_ms": 13706.7462,
+          "total_ms": 13706.7793,
+          "rss_kb": 1710372
+        },
+        {
+          "epoch": 2,
+          "train_loss": 3.93579292,
+          "steps": 3,
+          "epoch_ms": 13029.1609,
+          "total_ms": 26742.1649,
+          "rss_kb": 1710372
+        },
+        {
+          "epoch": 3,
+          "train_loss": 2.61200953,
+          "steps": 3,
+          "epoch_ms": 13082.2086,
+          "total_ms": 39840.4824,
+          "rss_kb": 1710372
+        },
+        {
+          "epoch": 4,
+          "train_loss": 1.6266824,
+          "steps": 3,
+          "epoch_ms": 13374.6022,
+          "total_ms": 53232.7284,
+          "rss_kb": 1710372
+        },
+        {
+          "epoch": 5,
+          "train_loss": 0.883608341,
+          "steps": 3,
+          "epoch_ms": 12228.303,
+          "total_ms": 65472.3429,
+          "rss_kb": 1710372
+        },
+        {
+          "epoch": 6,
+          "train_loss": 0.416769952,
+          "steps": 3,
+          "epoch_ms": 12384.4522,
+          "total_ms": 77862.5012,
+          "rss_kb": 1710372
+        },
+        {
+          "epoch": 7,
+          "train_loss": 0.233910516,
+          "steps": 3,
+          "epoch_ms": 12552.7383,
+          "total_ms": 90421.2237,
+          "rss_kb": 1710372
+        },
+        {
+          "epoch": 8,
+          "train_loss": 0.0932720229,
+          "steps": 3,
+          "epoch_ms": 12546.1795,
+          "total_ms": 102972.871,
+          "rss_kb": 1710372
+        },
+        {
+          "epoch": 9,
+          "train_loss": 0.0716469362,
+          "steps": 3,
+          "epoch_ms": 13195.3236,
+          "total_ms": 116173.735,
+          "rss_kb": 1710372
+        },
+        {
+          "epoch": 10,
+          "train_loss": 0.0209682155,
+          "steps": 3,
+          "epoch_ms": 12953.6715,
+          "total_ms": 129133.554,
+          "rss_kb": 1710372
+        }
+      ],
+      "summary": {
+        "steps": 30,
+        "first_loss": 6.20851,
+        "last_loss": 0.0238715,
+        "min_loss": 0.0119509,
+        "avg_steps": 6,
+        "start_avg_loss": 4.924103333333334,
+        "end_avg_loss": 0.046307600000000004,
+        "nan_step": null,
+        "train_ms": 129147.029,
+        "ms_per_step": 4304.9,
+        "tokens_per_s": 14.9,
+        "peak_rss_kb": 2870572,
+        "load_ms": 11629.6336
+      },
+      "adapter": {
+        "path": "c:\\Users\\Prachi Thakur\\Downloads\\nntrainer\\tools\\agentic-ai-workbench\\generated\\lfm2\\train\\runs\\20261207-070036\\lora_adapter.bin",
+        "json": "c:\\Users\\Prachi Thakur\\Downloads\\nntrainer\\tools\\agentic-ai-workbench\\generated\\lfm2\\train\\runs\\20261207-070036\\lora_adapter.json",
+        "bytes": 11993088,
+        "sha256": "9f3a96d5088a68809fa4f48cc5867b5c2619f9affb45a54dfe4bf9f377839014",
+        "complete": true
+      },
+      "layout_tensors": 184,
+      "files_hash": "9daf02430d9eeb09",
+      "log": "c:\\Users\\Prachi Thakur\\Downloads\\nntrainer\\tools\\agentic-ai-workbench\\generated\\lfm2\\train\\runs\\20261207-070036\\output.log",
+      "per_layer": false
+    }
+  ]
+}

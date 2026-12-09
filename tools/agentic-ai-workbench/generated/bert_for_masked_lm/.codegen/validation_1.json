@@ -1,0 +1,13 @@
+{
+  "ok": false,
+  "errors": [
+    "createLayer(\"tie_word_embeddings\", ...) has no withKey(\"name\", ...)",
+    "unknown layer type \"layer_normalization\" (not an nntrainer or CausalLM layer)",
+    "unknown layer type \"layer_normalization\" (not an nntrainer or CausalLM layer)",
+    "unknown layer type \"layer_normalization\" (not an nntrainer or CausalLM layer)",
+    "unknown layer type \"layer_normalization\" (not an nntrainer or CausalLM layer)",
+    "weight_converter.py never handles: bert.embeddings.position_embeddings.weight, bert.embeddings.token_type_embeddings.weight, cls.seq_relationship.bias, cls.seq_relationship.weight"
+  ],
+  "warnings": [],
+  "new_layer_types": []
+}

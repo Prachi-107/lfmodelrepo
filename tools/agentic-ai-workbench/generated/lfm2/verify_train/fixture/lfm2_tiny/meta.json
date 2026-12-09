@@ -1,0 +1,23 @@
+{
+  "seed": 42,
+  "n_gen": 4,
+  "input_ids": [
+    1,
+    4,
+    2,
+    3
+  ],
+  "logits_atol_fp32": 0.01,
+  "logits_atol_q40": 5.0,
+  "prefix_match_min": 2,
+  "transformers_version": "5.14.1",
+  "torch_version": "2.13.0+cpu",
+  "workbench": {
+    "source_config": "C:\\Users\\Prachi Thakur\\Downloads\\nntrainer\\tools\\agentic-ai-workbench\\generated\\lfm2\\res\\config.json",
+    "converter": "C:\\Users\\Prachi Thakur\\Downloads\\nntrainer\\tools\\agentic-ai-workbench\\generated\\lfm2\\weight_converter.py",
+    "converter_fn": "save_lfm2_for_nntrainer",
+    "initializer_range": 0.2,
+    "vector_noise": 0.1,
+    "layers": 2
+  }
+}

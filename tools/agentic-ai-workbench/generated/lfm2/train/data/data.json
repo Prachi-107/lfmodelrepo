@@ -1,0 +1,16 @@
+{
+  "source": "built-in sample text",
+  "records": 5,
+  "tokens": 165,
+  "seq_len": 64,
+  "full_seq_loss": true,
+  "vocab_size": 65536,
+  "eos_id": 7,
+  "windows": 3,
+  "train": {
+    "file": "train.tokens",
+    "count": 3,
+    "trained_tokens": 164
+  },
+  "valid": null
+}

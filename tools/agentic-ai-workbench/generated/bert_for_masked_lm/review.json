@@ -1,0 +1,598 @@
+{
+  "version": 1,
+  "model": "bert-base-uncased",
+  "architecture": "BertForMaskedLM",
+  "slug": "bert_for_masked_lm",
+  "out_dir": "c:\\Users\\Prachi Thakur\\Downloads\\nntrainer\\tools\\agentic-ai-workbench\\generated\\bert_for_masked_lm",
+  "review_path": "c:\\Users\\Prachi Thakur\\Downloads\\nntrainer\\tools\\agentic-ai-workbench\\generated\\bert_for_masked_lm\\review.json",
+  "created_at": "2026-11-11T19:22:33+00:00",
+  "updated_at": "2026-11-11T19:22:33+00:00",
+  "generator": "claude-cli",
+  "attempts": 2,
+  "classes": {
+    "transformer": "BertForMaskedLMWorkbenchTransformer",
+    "causallm": "BertForMaskedLMWorkbenchCausalLM"
+  },
+  "files": {
+    "bert_for_masked_lm_workbench_causallm.cpp": "c:\\Users\\Prachi Thakur\\Downloads\\nntrainer\\tools\\agentic-ai-workbench\\generated\\bert_for_masked_lm\\bert_for_masked_lm_workbench_causallm.cpp",
+    "bert_for_masked_lm_workbench_causallm.h": "c:\\Users\\Prachi Thakur\\Downloads\\nntrainer\\tools\\agentic-ai-workbench\\generated\\bert_for_masked_lm\\bert_for_masked_lm_workbench_causallm.h",
+    "meson.build": "c:\\Users\\Prachi Thakur\\Downloads\\nntrainer\\tools\\agentic-ai-workbench\\generated\\bert_for_masked_lm\\meson.build",
+    "register_bert_for_masked_lm_workbench.cpp": "c:\\Users\\Prachi Thakur\\Downloads\\nntrainer\\tools\\agentic-ai-workbench\\generated\\bert_for_masked_lm\\register_bert_for_masked_lm_workbench.cpp",
+    "res/config.json": "c:\\Users\\Prachi Thakur\\Downloads\\nntrainer\\tools\\agentic-ai-workbench\\generated\\bert_for_masked_lm\\res\\config.json",
+    "res/generation_config.json": "c:\\Users\\Prachi Thakur\\Downloads\\nntrainer\\tools\\agentic-ai-workbench\\generated\\bert_for_masked_lm\\res\\generation_config.json",
+    "res/nntr_config.json": "c:\\Users\\Prachi Thakur\\Downloads\\nntrainer\\tools\\agentic-ai-workbench\\generated\\bert_for_masked_lm\\res\\nntr_config.json",
+    "weight_converter.py": "c:\\Users\\Prachi Thakur\\Downloads\\nntrainer\\tools\\agentic-ai-workbench\\generated\\bert_for_masked_lm\\weight_converter.py"
+  },
+  "checklist": {
+    "source": "Hub safetensors headers",
+    "fully_explained": false,
+    "ticked": [
+      {
+        "id": "lm_head_tied",
+        "label": "LM head tied to the embedding",
+        "source": "builtin",
+        "from": [
+          "base"
+        ],
+        "uncertain": false,
+        "hooks": [
+          "constructModel"
+        ]
+      },
+      {
+        "id": "rope_default",
+        "label": "Standard RoPE (no scaling)",
+        "source": "builtin",
+        "from": [
+          "base"
+        ],
+        "uncertain": false,
+        "hooks": [
+          "createAttention"
+        ]
+      },
+      {
+        "id": "sliding_window_off",
+        "label": "No sliding window",
+        "source": "builtin",
+        "from": [
+          "base"
+        ],
+        "uncertain": false,
+        "hooks": []
+      }
+    ],
+    "new_parts": [
+      {
+        "hook": "createTransformerDecoderBlock",
+        "what": "tensor bert.embeddings.LayerNorm.beta (x1)"
+      },
+      {
+        "hook": "createTransformerDecoderBlock",
+        "what": "tensor bert.embeddings.LayerNorm.gamma (x1)"
+      },
+      {
+        "hook": "createTransformerDecoderBlock",
+        "what": "tensor bert.encoder.layer.*.output.LayerNorm.beta (x12)"
+      },
+      {
+        "hook": "createTransformerDecoderBlock",
+        "what": "tensor bert.encoder.layer.*.output.LayerNorm.gamma (x12)"
+      },
+      {
+        "hook": "createTransformerDecoderBlock",
+        "what": "tensor cls.predictions.transform.LayerNorm.beta (x1)"
+      },
+      {
+        "hook": "createTransformerDecoderBlock",
+        "what": "tensor cls.predictions.transform.LayerNorm.gamma (x1)"
+      },
+      {
+        "hook": "constructModel",
+        "what": "tensor bert.embeddings.position_embeddings.weight (x1)"
+      },
+      {
+        "hook": "constructModel",
+        "what": "tensor bert.embeddings.token_type_embeddings.weight (x1)"
+      },
+      {
+        "hook": "constructModel",
+        "what": "tensor bert.embeddings.word_embeddings.weight (x1)"
+      },
+      {
+        "hook": "constructModel",
+        "what": "config max_position_embeddings = 512"
+      },
+      {
+        "hook": "constructModel",
+        "what": "config position_embedding_type = \"absolute\""
+      },
+      {
+        "hook": "constructModel",
+        "what": "config type_vocab_size = 2"
+      },
+      {
+        "hook": "constructModel",
+        "what": "config vocab_size = 30522"
+      },
+      {
+        "hook": "createAttention",
+        "what": "tensor bert.encoder.layer.*.attention.output.LayerNorm.beta (x12)"
+      },
+      {
+        "hook": "createAttention",
+        "what": "tensor bert.encoder.layer.*.attention.output.LayerNorm.gamma (x12)"
+      },
+      {
+        "hook": "createAttention",
+        "what": "tensor bert.encoder.layer.*.attention.output.dense.bias (x12)"
+      },
+      {
+        "hook": "createAttention",
+        "what": "tensor bert.encoder.layer.*.attention.output.dense.weight (x12)"
+      },
+      {
+        "hook": "createAttention",
+        "what": "tensor bert.encoder.layer.*.attention.self.key.bias (x12)"
+      },
+      {
+        "hook": "createAttention",
+        "what": "tensor bert.encoder.layer.*.attention.self.key.weight (x12)"
+      },
+      {
+        "hook": "createAttention",
+        "what": "tensor bert.encoder.layer.*.attention.self.query.bias (x12)"
+      },
+      {
+        "hook": "createAttention",
+        "what": "tensor bert.encoder.layer.*.attention.self.query.weight (x12)"
+      },
+      {
+        "hook": "createAttention",
+        "what": "tensor bert.encoder.layer.*.attention.self.value.bias (x12)"
+      },
+      {
+        "hook": "createAttention",
+        "what": "tensor bert.encoder.layer.*.attention.self.value.weight (x12)"
+      },
+      {
+        "hook": "createAttention",
+        "what": "tensor cls.seq_relationship.bias (x1)"
+      },
+      {
+        "hook": "createAttention",
+        "what": "tensor cls.seq_relationship.weight (x1)"
+      },
+      {
+        "hook": "createAttention",
+        "what": "config num_attention_heads = 12"
+      },
+      {
+        "hook": "createMlp",
+        "what": "tensor bert.encoder.layer.*.intermediate.dense.bias (x12)"
+      },
+      {
+        "hook": "createMlp",
+        "what": "tensor bert.encoder.layer.*.intermediate.dense.weight (x12)"
+      },
+      {
+        "hook": "createMlp",
+        "what": "config hidden_act = \"gelu\""
+      },
+      {
+        "hook": "createMlp",
+        "what": "config intermediate_size = 3072"
+      },
+      {
+        "hook": "setupParameters",
+        "what": "tensor bert.encoder.layer.*.output.dense.bias (x12)"
+      },
+      {
+        "hook": "setupParameters",
+        "what": "tensor bert.encoder.layer.*.output.dense.weight (x12)"
+      },
+      {
+        "hook": "setupParameters",
+        "what": "tensor bert.pooler.dense.bias (x1)"
+      },
+      {
+        "hook": "setupParameters",
+        "what": "tensor bert.pooler.dense.weight (x1)"
+      },
+      {
+        "hook": "setupParameters",
+        "what": "tensor cls.predictions.bias (x1)"
+      },
+      {
+        "hook": "setupParameters",
+        "what": "tensor cls.predictions.transform.dense.bias (x1)"
+      },
+      {
+        "hook": "setupParameters",
+        "what": "tensor cls.predictions.transform.dense.weight (x1)"
+      },
+      {
+        "hook": "setupParameters",
+        "what": "config hidden_size = 768"
+      },
+      {
+        "hook": "setupParameters",
+        "what": "config layer_norm_eps = 1e-12"
+      },
+      {
+        "hook": "setupParameters",
+        "what": "config num_hidden_layers = 12"
+      }
+    ]
+  },
+  "validation": {
+    "ok": true,
+    "errors": [],
+    "warnings": [],
+    "new_layer_types": []
+  },
+  "parts": [
+    {
+      "id": "constructModel",
+      "kind": "hook",
+      "hook": "constructModel",
+      "action": "write",
+      "plan_state": "new",
+      "needs_review": true,
+      "source_entry": "",
+      "source_status": "",
+      "class": "BertForMaskedLMWorkbenchTransformer",
+      "file": "bert_for_masked_lm_workbench_causallm.cpp",
+      "features": [
+        "lm_head_tied"
+      ],
+      "evidence": [
+        "tensor bert.embeddings.position_embeddings.weight (x1)",
+        "tensor bert.embeddings.token_type_embeddings.weight (x1)",
+        "tensor bert.embeddings.word_embeddings.weight (x1)",
+        "config max_position_embeddings = 512",
+        "config position_embedding_type = \"absolute\"",
+        "config type_vocab_size = 2",
+        "config vocab_size = 30522"
+      ],
+      "start_from": [
+        "hook:Transformer::constructModel",
+        "hook:CausalLM::constructModel",
+        "hook:SentenceTransformer::constructModel"
+      ],
+      "learned_feature": {
+        "id": "learned_bert_for_masked_lm_constructModel",
+        "label": "constructModel part first generated for bert-base-uncased",
+        "hooks": [
+          "constructModel"
+        ],
+        "from": [
+          "bert_for_masked_lm"
+        ],
+        "when": [
+          {
+            "tensor": "bert.embeddings.position_embeddings.weight"
+          },
+          {
+            "tensor": "bert.embeddings.token_type_embeddings.weight"
+          },
+          {
+            "tensor": "bert.embeddings.word_embeddings.weight"
+          },
+          {
+            "config": "max_position_embeddings",
+            "op": "eq",
+            "value": 512
+          },
+          {
+            "config": "position_embedding_type",
+            "op": "eq",
+            "value": "absolute"
+          },
+          {
+            "config": "type_vocab_size",
+            "op": "eq",
+            "value": 2
+          },
+          {
+            "config": "vocab_size",
+            "op": "eq",
+            "value": 30522
+          }
+        ],
+        "claims": {
+          "tensors": [
+            "bert.embeddings.position_embeddings.weight",
+            "bert.embeddings.token_type_embeddings.weight",
+            "bert.embeddings.word_embeddings.weight"
+          ],
+          "config": [
+            "max_position_embeddings",
+            "position_embedding_type",
+            "type_vocab_size",
+            "vocab_size"
+          ]
+        },
+        "note": "Learned from an approved generated model; ticks for checkpoints with the same evidence."
+      },
+      "hf_reference": "@auto_docstring(\n    custom_intro=\"\"\"\n    Bert Model with a `language modeling` head on top for CLM fine-tuning.\n    \"\"\"\n)\nclass BertLMHeadModel(BertPreTrainedModel, GenerationMixin):\n    _tied_weights_keys = {\n        \"cls.predictions.decoder.weight\": \"bert.embeddings.word_embeddings.weight\",\n        \"cls.predictions.decoder.bias\": \"cls.predictions.bias\",\n    }\n\n    def __init__(self, config):\n        super().__init__(config)\n\n        if not config.is_decoder:\n            logger.warning(\"If you want to use `BertLMHeadModel` as a standalone, add `is_decoder=True.`\")\n\n        self.bert = BertModel(config, add_pooling_layer=False)\n        self.cls = BertOnlyMLMHead(config)\n\n        # Initialize weights and apply final processing\n        self.post_init()\n\n    def get_output_embeddings(self):\n        return self.cls.predictions.decoder\n\n    def set_output_embeddings(self, new_embeddings):\n        self.cls.predictions.decoder = new_embeddings\n        self.cls.predictions.bias = new_embeddings.bias\n\n    @can_return_tuple\n    @auto_docstring\n    def forward(\n        self,\n        input_ids: torch.Tensor | None = None,\n        attention_mask: torch.Tensor | None = None,\n        token_type_ids: torch.Tensor | None = None,\n        position_ids: torch.Tensor | None = None,\n        inputs_embeds: torch.Tensor | None = None,\n        encoder_hidden_states: torch.Tensor | None = None,\n        encoder_attention_mask: torch.Tensor | None = None,\n        labels: torch.Tensor | None = None,\n        past_key_values: Cache | None = None,\n        use_cache: bool | None = None,\n        logits_to_keep: int | torch.Tensor = 0,\n        **kwargs: Unpack[TransformersKwargs],\n    ) -> tuple[torch.Tensor] | CausalLMOutputWithCrossAttentions:\n        r\"\"\"\n        labels (`torch.LongTensor` of shape `(batch_size, sequence_length)`, *optional*):\n            Labels for computing the left-to-right language modeling loss (next word prediction). Indices should be in\n            `[-100, 0, ..., config.vocab_size]` (see `input_ids` docstring) Tokens with indices set to `-100` are\n            ignored (masked), the loss is only computed for the tokens with labels n `[0, ..., config.vocab_size]`\n        \"\"\"\n        if labels is not None:\n            use_cache = False\n\n        outputs: BaseModelOutputWithPoolingAndCrossAttentions = self.bert(\n            input_ids,\n            attention_mask=attention_mask,\n            token_type_ids=token_type_ids,\n            position_ids=position_ids,\n            inputs_embeds=inputs_embeds,\n            encoder_hidden_states=encoder_hidden_states,\n            encoder_attention_mask=encoder_attention_mask,\n            past_key_values=past_key_values,\n            use_cache=use_cache,\n            return_dict=True,\n            **kwargs,\n        )\n\n        hidden_states = outputs.last_hidden_state\n        # Only compute necessary logits, and do not upcast them to float if we are not computing the loss\n        slice_indices = slice(-logits_to_keep, None) if isinstance(logits_to_keep, int) else logits_to_keep\n        logits = self.cls(hidden_states[:, slice_indices, :])\n\n        loss = None\n        if labels is not None:\n            loss = self.loss_function(logits=logits, labels=labels, vocab_size=self.config.vocab_size, **kwargs)\n\n        return CausalLMOutputWithCrossAttentions(\n            loss=loss,\n            logits=logits,\n            past_key_values=outputs.past_key_values,\n            hidden_states=outputs.hidden_states,\n            attentions=outputs.attentions,\n            cross_attentions=outputs.cross_attentions,\n        )\n\n\n@auto_docstring(\n    custom_intro=\"\"\"\n    The model can behave as an encoder (with only self-attention) as well as a decoder, in which case a layer of\n    cross-attention is added between the self-attention layers, following the architecture described in [Attention is\n    all you need](https://huggingface.co/papers/1706.03762) by Ashish Vaswani, Noam Shazeer, Niki Parmar, Jakob Uszkoreit,\n    Llion Jones, Aidan N. Gomez, Lukasz Kaiser and Illia Polosukhin.\n\n    To behave as an decoder the model needs to be initialized with the `is_decoder` argument of the configuration set\n    to `True`. To be used in a Seq2Seq model, the model needs to initialized with both `is_decoder` argument and\n    `add_cross_attention` set to `True`; an `encoder_hidden_states` is then expected as an input to the forward pass.\n    \"\"\"\n)\nclass BertModel(BertPreTrainedModel):\n    _no_split_modules = [\"BertEmbeddings\", \"BertLayer\"]\n\n    def __init__(self, config, add_pooling_layer=True):\n        r\"\"\"\n        add_pooling_layer (bool, *optional*, defaults to `True`):\n            Whether to add a pooling layer\n        \"\"\"\n        super().__init__(config)\n        self.config = config\n        self.gradient_checkpointing = False\n\n        self.embeddings = BertEmbeddings(config)\n        self.encoder = BertEncoder(config)\n\n        self.pooler = BertPooler(config) if add_pooling_layer else None\n\n        # Initialize weights and apply final processing\n        self.post_init()\n\n    def get_input_embeddings(self):\n        return self.embeddings.word_embeddings\n\n    def set_input_embeddings(self, value):\n        self.embeddings.word_embeddings = value\n\n    @merge_with_config_defaults\n    @capture_outputs\n    @auto_docstring\n    def forward(\n        self,\n        input_ids: torch.Tensor | None = None,\n        attention_mask: torch.Tensor | None = None,\n        token_type_ids: torch.Tensor | None = None,\n        position_ids: torch.Tensor | None = None,\n        inputs_embeds: torch.Tensor | None = None,\n        encoder_hidden_states: torch.Tensor | None = None,\n        encoder_attention_mask: torch.Tensor | None = None,\n        past_key_values: Cache | None = None,\n        use_cache: bool | None = None,\n        **kwargs: Unpack[TransformersKwargs],\n    ) -> tuple[torch.Tensor] | BaseModelOutputWithPoolingAndCrossAttentions:\n        if (input_ids is None) ^ (inputs_embeds is not None):\n            raise ValueError(\"You must specify exactly one of input_ids or inputs_embeds\")\n\n        if self.config.is_decoder:\n            use_cache = use_cache if use_cache is not None else self.config.use_cache\n        else:\n            use_cache = False\n\n        if use_cache and past_key_values is None:\n            past_key_values = (\n                EncoderDecoderCache(DynamicCache(config=self.config), DynamicCache(config=self.config))\n                if encoder_hidden_states is not None or self.config.is_encoder_decoder\n                else DynamicCache(config=self.config)\n            )\n\n        past_key_values_length = past_key_values.get_seq_length() if past_key_values is not None else 0\n\n        embedding_output = self.embeddings(\n            input_ids=input_ids,\n            position_ids=position_ids,\n            token_type_ids=token_type_ids,\n            inputs_embeds=inputs_embeds,\n            past_key_values_length=past_key_values_length,\n        )\n\n        attention_mask, encoder_attention_mask = self._create_attention_masks(\n            attention_mask=attention_mask,\n            encoder_attention_mask=encoder_attention_mask,\n            embedding_output=embedding_output,\n            encoder_hidden_states=encoder_hidden_states,\n            past_key_values=past_key_values,\n        )\n\n        encoder_outputs = self.encoder(\n            embedding_output,\n            attention_mask=attention_mask,\n            encoder_hidden_states=encoder_hidden_states,\n            encoder_attention_mask=encoder_attention_mask,\n            past_key_values=past_key_values,\n            use_cache=use_cache,\n            position_ids=position_ids,\n            **kwargs,\n        )\n        sequence_output = encoder_outputs.last_hidden_state\n        pooled_output = self.pooler(sequence_output) if self.pooler is not None else None\n\n        return BaseModelOutputWithPoolingAndCrossAttentions(\n            last_hidden_state=sequence_output,\n            pooler_output=pooled_output,\n            past_key_values=encoder_outputs.past_key_values,\n        )\n\n    def _create_attention_masks(\n        self,\n        attention_mask,\n        encoder_attention_mask,\n        embedding_output,\n        encoder_hidden_states,\n        past_key_values,\n    ):\n        if self.config.is_decoder:\n            attention_mask = create_causal_mask(\n                config=self.config,\n                inputs_embeds=embedding_output,\n                attention_mask=attention_mask,\n                past_key_values=past_key_values,\n            )\n        else:\n            attention_mask = create_bidirectional_mask(\n                config=self.config,\n                inputs_embeds=embedding_output,\n                attention_mask=attention_mask,\n            )\n\n        if encoder_attention_mask is not None:\n            encoder_attention_mask = create_bidirectional_mask(\n                config=self.config,\n                inputs_embeds=embedding_output,\n                attention_mask=encoder_attention_mask,\n                encoder_hidden_states=encoder_hidden_states,\n            )\n\n        return attention_mask, encoder_attention_mask\n",
+      "code": "std::pair<Tensor, Tensor>\nBertForMaskedLMWorkbenchTransformer::constructModel() {\n  const std::string eps = std::to_string(LAYER_NORM_EPS);\n\n  Tensor x =\n    Tensor({1, 1, 1, static_cast<unsigned int>(INIT_SEQ_LEN)}, \"input0\");\n\n  // word embeddings (shared with the MLM decoder)\n  LayerHandle embedding(createLayer(\n    \"tie_word_embeddings\",\n    {withKey(\"name\", \"embedding0\"), withKey(\"in_dim\", NUM_VOCAB),\n     withKey(\"out_dim\", DIM), withKey(\"weight_dtype\", EMBEDDING_DTYPE),\n     withKey(\"scale\", std::to_string(EMBEDDING_SCALE))}));\n  Tensor h = embedding(x);\n\n  // embeddings norm\n  LayerHandle emb_norm(\n    createLayer(\"rms_norm\", {withKey(\"name\", \"embedding_norm\"),\n                             withKey(\"epsilon\", eps),\n                             withKey(\"packed\", \"false\")}));\n  h = emb_norm(h);\n\n  for (int i = 0; i < NUM_LAYERS; ++i) {\n    h = createTransformerDecoderBlock(i, h);\n  }\n\n  // MLM head transform: dense -> gelu -> norm\n  LayerHandle head_dense(createLayer(\n    \"fully_connected\",\n    {withKey(\"name\", \"output_norm_dense\"), withKey(\"unit\", DIM),\n     withKey(\"disable_bias\", \"false\")}));\n  h = head_dense(h);\n\n  LayerHandle head_act(createLayer(\n    \"activation\",\n    {withKey(\"name\", \"output_norm_act\"), withKey(\"activation\", \"gelu\")}));\n  h = head_act(h);\n\n  LayerHandle out_norm(\n    createLayer(\"rms_norm\", {withKey(\"name\", \"output_norm\"),\n                             withKey(\"epsilon\", eps),\n                             withKey(\"packed\", \"false\")}));\n  h = out_norm(h);\n\n  // tied decoder\n  LayerHandle lmhead(createLayer(\n    \"tie_word_embeddings\",\n    {withKey(\"name\", \"output_of_causallm\"), withKey(\"unit\", NUM_VOCAB),\n     withKey(\"disable_bias\", \"true\"), withKey(\"weight_dtype\", EMBEDDING_DTYPE),\n     withKey(\"shared_from\", \"embedding0\")}));\n  Tensor y = lmhead(h);\n\n  return {x, y};\n}",
+      "base_code": "/**\n * @brief Construct the default decoder-only transformer graph.\n */\nstd::pair<Tensor, Tensor> Transformer::constructModel() {\n\n  // input\n  Tensor x =\n    Tensor({1, 1, 1, static_cast<unsigned int>(INIT_SEQ_LEN)}, \"input0\");\n\n  // embedding\n  const std::string embedding_type =\n    TIE_WORD_EMBEDDINGS ? \"tie_word_embeddings\" : \"embedding_layer\";\n\n  NNTR_THROW_IF(TIE_WORD_EMBEDDINGS && !EMBEDDING_FILE_NAME.empty(),\n                std::invalid_argument)\n    << \"embedding_file_name requires untied embedding_layer\";\n  LayerHandle embedding(createLayer(\n    embedding_type,\n    buildEmbeddingLayerProperties(\"embedding0\", NUM_VOCAB, DIM, EMBEDDING_DTYPE,\n                                  EMBEDDING_SCALE, EMBEDDING_FILE_NAME)));\n  Tensor h = embedding(x);\n\n  // transformer decoder blocks\n  for (int i = 0; i < NUM_LAYERS; ++i) {\n    h = createTransformerDecoderBlock(i, h);\n  }\n\n  // final rms_norm\n  LayerHandle out_norm(\n    createLayer(\"rms_norm\", {withKey(\"name\", \"output_norm\"),\n                             withKey(\"epsilon\", std::to_string(NORM_EPS)),\n                             withKey(\"packed\", \"false\")}));\n  h = out_norm(h);\n\n  return {x, h};\n}",
+      "status": "generated",
+      "entry_id": "hook:BertForMaskedLMWorkbenchTransformer::constructModel@3286b0d26b"
+    },
+    {
+      "id": "createTransformerDecoderBlock",
+      "kind": "hook",
+      "hook": "createTransformerDecoderBlock",
+      "action": "write",
+      "plan_state": "new",
+      "needs_review": true,
+      "source_entry": "",
+      "source_status": "",
+      "class": "BertForMaskedLMWorkbenchTransformer",
+      "file": "bert_for_masked_lm_workbench_causallm.cpp",
+      "features": [],
+      "evidence": [
+        "tensor bert.embeddings.LayerNorm.beta (x1)",
+        "tensor bert.embeddings.LayerNorm.gamma (x1)",
+        "tensor bert.encoder.layer.*.output.LayerNorm.beta (x12)",
+        "tensor bert.encoder.layer.*.output.LayerNorm.gamma (x12)",
+        "tensor cls.predictions.transform.LayerNorm.beta (x1)",
+        "tensor cls.predictions.transform.LayerNorm.gamma (x1)"
+      ],
+      "start_from": [],
+      "learned_feature": {
+        "id": "learned_bert_for_masked_lm_createTransformerDecoderBlock",
+        "label": "createTransformerDecoderBlock part first generated for bert-base-uncased",
+        "hooks": [
+          "createTransformerDecoderBlock"
+        ],
+        "from": [
+          "bert_for_masked_lm"
+        ],
+        "when": [
+          {
+            "tensor": "bert.embeddings.LayerNorm.beta"
+          },
+          {
+            "tensor": "bert.embeddings.LayerNorm.gamma"
+          },
+          {
+            "tensor": "bert.encoder.layer.*.output.LayerNorm.beta"
+          },
+          {
+            "tensor": "bert.encoder.layer.*.output.LayerNorm.gamma"
+          },
+          {
+            "tensor": "cls.predictions.transform.LayerNorm.beta"
+          },
+          {
+            "tensor": "cls.predictions.transform.LayerNorm.gamma"
+          }
+        ],
+        "claims": {
+          "tensors": [
+            "bert.embeddings.LayerNorm.beta",
+            "bert.embeddings.LayerNorm.gamma",
+            "bert.encoder.layer.*.output.LayerNorm.beta",
+            "bert.encoder.layer.*.output.LayerNorm.gamma",
+            "cls.predictions.transform.LayerNorm.beta",
+            "cls.predictions.transform.LayerNorm.gamma"
+          ],
+          "config": []
+        },
+        "note": "Learned from an approved generated model; ticks for checkpoints with the same evidence."
+      },
+      "hf_reference": "",
+      "code": "Tensor BertForMaskedLMWorkbenchTransformer::createTransformerDecoderBlock(\n  const int layer_id, Tensor input) {\n  const std::string prefix = \"layer\" + std::to_string(layer_id) + \"_\";\n  const std::string eps = std::to_string(LAYER_NORM_EPS);\n\n  // self attention + residual + post-norm\n  Tensor attn = createAttention(layer_id, INIT_SEQ_LEN, NUM_HEADS, HEAD_DIM,\n                                input, input, input);\n\n  LayerHandle add1(\n    createLayer(\"addition\", {withKey(\"name\", prefix + \"decoder_add\")}));\n  Tensor h = add1({input, attn});\n\n  LayerHandle attn_norm(\n    createLayer(\"rms_norm\", {withKey(\"name\", prefix + \"attention_norm\"),\n                             withKey(\"epsilon\", eps),\n                             withKey(\"packed\", \"false\")}));\n  h = attn_norm(h);\n\n  // FFN + residual + post-norm\n  Tensor ffn = createMlp(layer_id, DIM, INTERMEDIATE_SIZE, h);\n\n  LayerHandle add2(\n    createLayer(\"addition\", {withKey(\"name\", prefix + \"decoder_output\")}));\n  Tensor out = add2({h, ffn});\n\n  LayerHandle ffn_norm(\n    createLayer(\"rms_norm\", {withKey(\"name\", prefix + \"ffn_norm\"),\n                             withKey(\"epsilon\", eps),\n                             withKey(\"packed\", \"false\")}));\n  return ffn_norm(out);\n}",
+      "base_code": "",
+      "status": "generated",
+      "entry_id": "hook:BertForMaskedLMWorkbenchTransformer::createTransformerDecoderBlock@4baf3dab00"
+    },
+    {
+      "id": "createAttention",
+      "kind": "hook",
+      "hook": "createAttention",
+      "action": "write",
+      "plan_state": "new",
+      "needs_review": true,
+      "source_entry": "",
+      "source_status": "",
+      "class": "BertForMaskedLMWorkbenchTransformer",
+      "file": "bert_for_masked_lm_workbench_causallm.cpp",
+      "features": [
+        "rope_default"
+      ],
+      "evidence": [
+        "tensor bert.encoder.layer.*.attention.output.LayerNorm.beta (x12)",
+        "tensor bert.encoder.layer.*.attention.output.LayerNorm.gamma (x12)",
+        "tensor bert.encoder.layer.*.attention.output.dense.bias (x12)",
+        "tensor bert.encoder.layer.*.attention.output.dense.weight (x12)",
+        "tensor bert.encoder.layer.*.attention.self.key.bias (x12)",
+        "tensor bert.encoder.layer.*.attention.self.key.weight (x12)",
+        "tensor bert.encoder.layer.*.attention.self.query.bias (x12)",
+        "tensor bert.encoder.layer.*.attention.self.query.weight (x12)",
+        "tensor bert.encoder.layer.*.attention.self.value.bias (x12)",
+        "tensor bert.encoder.layer.*.attention.self.value.weight (x12)",
+        "tensor cls.seq_relationship.bias (x1)",
+        "tensor cls.seq_relationship.weight (x1)",
+        "config num_attention_heads = 12"
+      ],
+      "start_from": [
+        "hook:BertTransformer::createAttention",
+        "hook:Transformer::createAttention",
+        "hook:Qwen2Transformer::createAttention"
+      ],
+      "learned_feature": {
+        "id": "learned_bert_for_masked_lm_createAttention",
+        "label": "createAttention part first generated for bert-base-uncased",
+        "hooks": [
+          "createAttention"
+        ],
+        "from": [
+          "bert_for_masked_lm"
+        ],
+        "when": [
+          {
+            "tensor": "bert.encoder.layer.*.attention.output.LayerNorm.beta"
+          },
+          {
+            "tensor": "bert.encoder.layer.*.attention.output.LayerNorm.gamma"
+          },
+          {
+            "tensor": "bert.encoder.layer.*.attention.output.dense.bias"
+          },
+          {
+            "tensor": "bert.encoder.layer.*.attention.output.dense.weight"
+          },
+          {
+            "tensor": "bert.encoder.layer.*.attention.self.key.bias"
+          },
+          {
+            "tensor": "bert.encoder.layer.*.attention.self.key.weight"
+          },
+          {
+            "tensor": "bert.encoder.layer.*.attention.self.query.bias"
+          },
+          {
+            "tensor": "bert.encoder.layer.*.attention.self.query.weight"
+          },
+          {
+            "tensor": "bert.encoder.layer.*.attention.self.value.bias"
+          },
+          {
+            "tensor": "bert.encoder.layer.*.attention.self.value.weight"
+          },
+          {
+            "tensor": "cls.seq_relationship.bias"
+          },
+          {
+            "tensor": "cls.seq_relationship.weight"
+          },
+          {
+            "config": "num_attention_heads",
+            "op": "eq",
+            "value": 12
+          }
+        ],
+        "claims": {
+          "tensors": [
+            "bert.encoder.layer.*.attention.output.LayerNorm.beta",
+            "bert.encoder.layer.*.attention.output.LayerNorm.gamma",
+            "bert.encoder.layer.*.attention.output.dense.bias",
+            "bert.encoder.layer.*.attention.output.dense.weight",
+            "bert.encoder.layer.*.attention.self.key.bias",
+            "bert.encoder.layer.*.attention.self.key.weight",
+            "bert.encoder.layer.*.attention.self.query.bias",
+            "bert.encoder.layer.*.attention.self.query.weight",
+            "bert.encoder.layer.*.attention.self.value.bias",
+            "bert.encoder.layer.*.attention.self.value.weight",
+            "cls.seq_relationship.bias",
+            "cls.seq_relationship.weight"
+          ],
+          "config": [
+            "num_attention_heads"
+          ]
+        },
+        "note": "Learned from an approved generated model; ticks for checkpoints with the same evidence."
+      },
+      "hf_reference": "class BertAttention(nn.Module):\n    def __init__(self, config, is_causal=False, layer_idx=None, is_cross_attention=False):\n        super().__init__()\n        self.is_cross_attention = is_cross_attention\n        attention_class = BertCrossAttention if is_cross_attention else BertSelfAttention\n        self.self = attention_class(config, is_causal=is_causal, layer_idx=layer_idx)\n        self.output = BertSelfOutput(config)\n\n    def forward(\n        self,\n        hidden_states: torch.Tensor,\n        attention_mask: torch.FloatTensor | None = None,\n        encoder_hidden_states: torch.FloatTensor | None = None,\n        encoder_attention_mask: torch.FloatTensor | None = None,\n        past_key_values: Cache | None = None,\n        **kwargs: Unpack[TransformersKwargs],\n    ) -> tuple[torch.Tensor]:\n        attention_mask = attention_mask if not self.is_cross_attention else encoder_attention_mask\n        attention_output, attn_weights = self.self(\n            hidden_states,\n            encoder_hidden_states=encoder_hidden_states,\n            attention_mask=attention_mask,\n            past_key_values=past_key_values,\n            **kwargs,\n        )\n        attention_output = self.output(attention_output, hidden_states)\n        return attention_output, attn_weights\n\n\nclass BertCrossAttention(nn.Module):\n    def __init__(self, config, is_causal=False, layer_idx=None):\n        super().__init__()\n        if config.hidden_size % config.num_attention_heads != 0 and not hasattr(config, \"embedding_size\"):\n            raise ValueError(\n                f\"The hidden size ({config.hidden_size}) is not a multiple of the number of attention \"\n                f\"heads ({config.num_attention_heads})\"\n            )\n        self.config = config\n\n        self.num_attention_heads = config.num_attention_heads\n        self.attention_head_size = int(config.hidden_size / config.num_attention_heads)\n        self.all_head_size = self.num_attention_heads * self.attention_head_size\n        self.scaling = self.attention_head_size**-0.5\n\n        self.query = nn.Linear(config.hidden_size, self.all_head_size)\n        self.key = nn.Linear(config.hidden_size, self.all_head_size)\n        self.value = nn.Linear(config.hidden_size, self.all_head_size)\n\n        self.dropout = nn.Dropout(config.attention_probs_dropout_prob)\n\n        self.is_causal = is_causal\n        self.layer_idx = layer_idx\n\n    def forward(\n        self,\n        hidden_states: torch.Tensor,\n        encoder_hidden_states: torch.FloatTensor | None = None,\n        attention_mask: torch.FloatTensor | None = None,\n        past_key_values: EncoderDecoderCache | None = None,\n        **kwargs: Unpack[TransformersKwargs],\n    ) -> tuple[torch.Tensor]:\n        # determine input shapes\n        input_shape = hidden_states.shape[:-1]\n\n        hidden_shape = (*input_shape, -1, self.attention_head_size)\n\n        # get query proj\n        query_layer = self.query(hidden_states).view(hidden_shape).transpose(1, 2)\n\n        is_updated = past_key_values.is_updated.get(self.layer_idx) if past_key_values is not None else False\n        if past_key_values is not None and is_updated:\n            # reuse k,v, cross_attentions\n            key_layer = past_key_values.cross_attention_cache.layers[self.layer_idx].keys\n            value_layer = past_key_values.cross_attention_cache.layers[self.layer_idx].values\n        else:\n            kv_shape = (*encoder_hidden_states.shape[:-1], -1, self.attention_head_size)\n            key_layer = self.key(encoder_hidden_states).view(kv_shape).transpose(1, 2)\n            value_layer = self.value(encoder_hidden_states).view(kv_shape).transpose(1, 2)\n\n            if past_key_values is not None:\n                # save all states to the cache\n                key_layer, value_layer = past_key_values.cross_attention_cache.update(\n                    key_layer, value_layer, self.layer_idx\n                )\n                # set flag that curr layer for cross-attn is already updated so we can re-use in subsequent calls\n                past_key_values.is_updated[self.layer_idx] = True\n\n        attention_interface: Callable = ALL_ATTENTION_FUNCTIONS.get_interface(\n            self.config._attn_implementation, eager_attention_forward\n        )\n\n        attn_output, attn_weights = attention_interface(\n            self,\n            query_layer,\n            key_layer,\n            value_layer,\n            attention_mask,\n            dropout=0.0 if not self.training else self.dropout.p,\n            scaling=self.scaling,\n            **kwargs,\n        )\n        attn_output = attn_output.reshape(*input_shape, -1).contiguous()\n        return attn_output, attn_weights\n\n\nclass BertSelfAttention(nn.Module):\n    def __init__(self, config, is_causal=False, layer_idx=None):\n        super().__init__()\n        if config.hidden_size % config.num_attention_heads != 0 and not hasattr(config, \"embedding_size\"):\n            raise ValueError(\n                f\"The hidden size ({config.hidden_size}) is not a multiple of the number of attention \"\n                f\"heads ({config.num_attention_heads})\"\n            )\n        self.config = config\n\n        self.num_attention_heads = config.num_attention_heads\n        self.attention_head_size = int(config.hidden_size / config.num_attention_heads)\n        self.all_head_size = self.num_attention_heads * self.attention_head_size\n        self.scaling = self.attention_head_size**-0.5\n\n        self.query = nn.Linear(config.hidden_size, self.all_head_size)\n        self.key = nn.Linear(config.hidden_size, self.all_head_size)\n        self.value = nn.Linear(config.hidden_size, self.all_head_size)\n\n        self.dropout = nn.Dropout(config.attention_probs_dropout_prob)\n\n        self.is_decoder = config.is_decoder\n        self.is_causal = is_causal\n        self.layer_idx = layer_idx\n\n    def forward(\n        self,\n        hidden_states: torch.Tensor,\n        attention_mask: torch.FloatTensor | None = None,\n        past_key_values: Cache | None = None,\n        **kwargs: Unpack[TransformersKwargs],\n    ) -> tuple[torch.Tensor]:\n        input_shape = hidden_states.shape[:-1]\n        hidden_shape = (*input_shape, -1, self.attention_head_size)\n\n        # get all proj\n        query_layer = self.query(hidden_states).view(*hidden_shape).transpose(1, 2)\n        key_layer = self.key(hidden_states).view(*hidden_shape).transpose(1, 2)\n        value_layer = self.value(hidden_states).view(*hidden_shape).transpose(1, 2)\n\n        if past_key_values is not None:\n            # decoder-only bert can have a simple dynamic cache for example\n            current_past_key_values = past_key_values\n            if isinstance(past_key_values, EncoderDecoderCache):\n                current_past_key_values = past_key_values.self_attention_cache\n\n            # save all key/value_layer to cache to be re-used for fast auto-regressive generation\n            key_layer, value_layer = current_past_key_values.update(key_layer, value_layer, self.layer_idx)\n\n        attention_interface: Callable = ALL_ATTENTION_FUNCTIONS.get_interface(\n            self.config._attn_implementation, eager_attention_forward\n        )\n\n        attn_output, attn_weights = attention_interface(\n            self,\n            query_layer,\n            key_layer,\n            value_layer,\n            attention_mask,\n            dropout=0.0 if not self.training else self.dropout.p,\n            scaling=self.scaling,\n            **kwargs,\n        )\n        attn_output = attn_output.reshape(*input_shape, -1).contiguous()\n        return attn_output, attn_weights\n",
+      "code": "Tensor BertForMaskedLMWorkbenchTransformer::createAttention(\n  const int layer_id, int seq_len, int n_heads, int head_dim, Tensor query,\n  Tensor key, Tensor value) {\n  const std::string prefix = \"layer\" + std::to_string(layer_id) + \"_\";\n\n  LayerHandle wq(createLayer(\n    \"fully_connected\",\n    {withKey(\"name\", prefix + \"wq\"), withKey(\"unit\", head_dim * n_heads),\n     withKey(\"disable_bias\", \"false\"), withKey(\"weight_initializer\", \"ones\")}));\n  Tensor q = wq(query);\n\n  LayerHandle wk(createLayer(\n    \"fully_connected\",\n    {withKey(\"name\", prefix + \"wk\"),\n     withKey(\"unit\", head_dim * n_heads / GQA_SIZE),\n     withKey(\"disable_bias\", \"false\"), withKey(\"weight_initializer\", \"ones\")}));\n  Tensor k = wk(key);\n\n  LayerHandle wv(createLayer(\n    \"fully_connected\",\n    {withKey(\"name\", prefix + \"wv\"),\n     withKey(\"unit\", head_dim * n_heads / GQA_SIZE),\n     withKey(\"disable_bias\", \"false\"), withKey(\"weight_initializer\", \"ones\")}));\n  Tensor v = wv(value);\n\n  auto [cache_k, cache_v] = createKVCachePlaceholders(layer_id, n_heads);\n\n  // BERT uses absolute position embeddings: no RoPE, bidirectional.\n  LayerHandle mha(createLayer(\n    \"mha_core\",\n    {withKey(\"name\", prefix + \"attention\"), withKey(\"num_heads\", n_heads),\n     withKey(\"num_heads_kv\", n_heads / GQA_SIZE),\n     withKey(\"max_timestep\", std::to_string(MAX_SEQ_LEN)),\n     withKey(\"rope_theta\", ROPE_THETA), withKey(\"use_rope\", \"false\"),\n     withKey(\"max_position_embeddings\", MAX_POSITION_EMBEDDINGS),\n     withKey(\"max_new_tokens\", std::to_string(NUM_TO_GENERATE)),\n     withKey(\"is_causal\", \"false\")}));\n  Tensor a = mha({q, k, v, cache_k, cache_v});\n\n  LayerHandle wo(createLayer(\n    \"fully_connected\",\n    {withKey(\"name\", prefix + \"attention_out\"), withKey(\"unit\", DIM),\n     withKey(\"disable_bias\", \"false\"), withKey(\"weight_initializer\", \"ones\")}));\n  return wo(a);\n}",
+      "base_code": "Tensor BertTransformer::createAttention(const int layer_id, int seq_len,\n                                        int n_heads, int head_dim, Tensor query,\n                                        Tensor key, Tensor value) {\n\n  auto Q = \"layer\" + std::to_string(layer_id) + \"_wq\";\n  auto K = \"layer\" + std::to_string(layer_id) + \"_wk\";\n  auto V = \"layer\" + std::to_string(layer_id) + \"_wv\";\n  auto A = \"layer\" + std::to_string(layer_id) + \"_attention\";\n  auto O = \"layer\" + std::to_string(layer_id) + \"_attention_out\";\n\n  // Q layer (bias enabled for BERT)\n  LayerHandle wq(createLayer(\n    \"fully_connected\",\n    {withKey(\"name\", Q), withKey(\"unit\", head_dim * n_heads),\n     withKey(\"disable_bias\", \"false\"), withKey(\"weight_initializer\", \"ones\")}));\n  Tensor q = wq(query);\n\n  // K layer (bias enabled for BERT)\n  LayerHandle wk(createLayer(\n    \"fully_connected\",\n    {withKey(\"name\", K), withKey(\"unit\", head_dim * n_heads / GQA_SIZE),\n     withKey(\"disable_bias\", \"false\"), withKey(\"weight_initializer\", \"ones\")}));\n  Tensor k = wk(key);\n\n  // V layer (bias enabled for BERT)\n  LayerHandle wv(createLayer(\n    \"fully_connected\",\n    {withKey(\"name\", V), withKey(\"unit\", head_dim * n_heads / GQA_SIZE),\n     withKey(\"disable_bias\", \"false\"), withKey(\"weight_initializer\", \"ones\")}));\n  Tensor v = wv(value);\n\n  // Attention core layer (bidirectional, no RoPE)\n  std::vector<std::string> a_params = {\n    withKey(\"name\", A),\n    withKey(\"num_heads\", n_heads),\n    withKey(\"num_heads_kv\", n_heads / GQA_SIZE),\n    withKey(\"max_timestep\", std::to_string(INIT_SEQ_LEN)),\n    withKey(\"rope_theta\", ROPE_THETA),\n    withKey(\"use_rope\", \"false\"),\n    withKey(\"is_causal\", \"false\")};\n  LayerHandle mha(createLayer(\"mha_core\", a_params));\n  Tensor a = mha({q, k, v});\n\n  // O layer (bias enabled for BERT)\n  LayerHandle wo(\n    createLayer(\"fully_connected\", {withKey(\"name\", O), withKey(\"unit\", DIM),\n                                    withKey(\"disable_bias\", \"false\"),\n                                    withKey(\"weight_initializer\", \"ones\")}));\n\n  return wo(a);\n}",
+      "status": "generated",
+      "entry_id": "hook:BertForMaskedLMWorkbenchTransformer::createAttention@78a55a56b9"
+    },
+    {
+      "id": "createMlp",
+      "kind": "hook",
+      "hook": "createMlp",
+      "action": "write",
+      "plan_state": "new",
+      "needs_review": true,
+      "source_entry": "",
+      "source_status": "",
+      "class": "BertForMaskedLMWorkbenchTransformer",
+      "file": "bert_for_masked_lm_workbench_causallm.cpp",
+      "features": [],
+      "evidence": [
+        "tensor bert.encoder.layer.*.intermediate.dense.bias (x12)",
+        "tensor bert.encoder.layer.*.intermediate.dense.weight (x12)",
+        "config hidden_act = \"gelu\"",
+        "config intermediate_size = 3072"
+      ],
+      "start_from": [
+        "hook:BertTransformer::createMlp",
+        "hook:Transformer::createMlp",
+        "hook:TimmViTTransformer::createMlp"
+      ],
+      "learned_feature": {
+        "id": "learned_bert_for_masked_lm_createMlp",
+        "label": "createMlp part first generated for bert-base-uncased",
+        "hooks": [
+          "createMlp"
+        ],
+        "from": [
+          "bert_for_masked_lm"
+        ],
+        "when": [
+          {
+            "tensor": "bert.encoder.layer.*.intermediate.dense.bias"
+          },
+          {
+            "tensor": "bert.encoder.layer.*.intermediate.dense.weight"
+          },
+          {
+            "config": "hidden_act",
+            "op": "eq",
+            "value": "gelu"
+          },
+          {
+            "config": "intermediate_size",
+            "op": "eq",
+            "value": 3072
+          }
+        ],
+        "claims": {
+          "tensors": [
+            "bert.encoder.layer.*.intermediate.dense.bias",
+            "bert.encoder.layer.*.intermediate.dense.weight"
+          ],
+          "config": [
+            "hidden_act",
+            "intermediate_size"
+          ]
+        },
+        "note": "Learned from an approved generated model; ticks for checkpoints with the same evidence."
+      },
+      "hf_reference": "",
+      "code": "Tensor BertForMaskedLMWorkbenchTransformer::createMlp(const int layer_id,\n                                                      int dim, int hidden_dim,\n                                                      Tensor input) {\n  const std::string prefix = \"layer\" + std::to_string(layer_id) + \"_\";\n\n  LayerHandle ffn_up(createLayer(\n    \"fully_connected\",\n    {withKey(\"name\", prefix + \"ffn_up\"), withKey(\"unit\", hidden_dim),\n     withKey(\"disable_bias\", \"false\"), withKey(\"weight_initializer\", \"ones\")}));\n  Tensor h = ffn_up(input);\n\n  LayerHandle act(createLayer(\n    \"activation\",\n    {withKey(\"name\", prefix + \"ffn_act\"), withKey(\"activation\", \"gelu\")}));\n  h = act(h);\n\n  LayerHandle ffn_down(createLayer(\n    \"fully_connected\",\n    {withKey(\"name\", prefix + \"ffn_down\"), withKey(\"unit\", dim),\n     withKey(\"disable_bias\", \"false\"), withKey(\"weight_initializer\", \"ones\")}));\n  return ffn_down(h);\n}",
+      "base_code": "Tensor BertTransformer::createMlp(const int layer_id, int dim, int hidden_dim,\n                                  Tensor input) {\n  LayerHandle fc1(createLayer(\n    \"fully_connected\",\n    {withKey(\"name\", \"layer\" + std::to_string(layer_id) + \"_ffn_fc1\"),\n     withKey(\"unit\", hidden_dim), withKey(\"disable_bias\", \"false\"),\n     withKey(\"weight_initializer\", \"ones\")}));\n  Tensor fc1_out = fc1(input);\n\n  LayerHandle act(createLayer(\n    \"activation\",\n    {withKey(\"name\", \"layer\" + std::to_string(layer_id) + \"_ffn_act\"),\n     withKey(\"activation\", \"gelu\")}));\n  Tensor activated = act(fc1_out);\n\n  LayerHandle down(createLayer(\n    \"fully_connected\",\n    {withKey(\"name\", \"layer\" + std::to_string(layer_id) + \"_ffn_down\"),\n     withKey(\"unit\", dim), withKey(\"disable_bias\", \"false\"),\n     withKey(\"weight_initializer\", \"ones\")}));\n\n  return down(activated);\n}",
+      "status": "generated",
+      "entry_id": "hook:BertForMaskedLMWorkbenchTransformer::createMlp@5f192471a1"
+    },
+    {
+      "id": "weight_converter",
+      "kind": "converter",
+      "hook": "converter",
+      "file": "weight_converter.py",
+      "action": "write",
+      "code": "# SPDX-License-Identifier: Apache-2.0\n## @file weight_converter.py\n## @brief Convert HF BertForMaskedLM safetensors into nntrainer .bin.\n##\n## Order: word embeddings; embeddings norm (gamma);\n## per layer: wq, wk, wv, attention_out (weight^T, bias), attention norm,\n## ffn_up, ffn_down, output norm; head transform dense, head norm.\n## Norms are rms_norm layers (gamma only); LayerNorm beta is not written.\n## The decoder is tied to the word embeddings and is not written.\n##\n## Tensors that the graph does not contain and that are therefore\n## intentionally skipped (see SKIPPED below):\n##   bert.embeddings.position_embeddings.weight\n##   bert.embeddings.token_type_embeddings.weight\n##   cls.seq_relationship.weight / cls.seq_relationship.bias\n##   bert.pooler.*, cls.predictions.bias\n##\n## Usage: python3 weight_converter.py --model_path <dir> --output_name out.bin\n\nimport argparse\nimport json\nimport os\n\nimport numpy as np\nimport torch\nfrom safetensors.torch import load_file\n\nSKIPPED = [\n    \"bert.embeddings.position_embeddings.weight\",\n    \"bert.embeddings.token_type_embeddings.weight\",\n    \"cls.seq_relationship.weight\",\n    \"cls.seq_relationship.bias\",\n    \"bert.pooler.dense.weight\",\n    \"bert.pooler.dense.bias\",\n    \"cls.predictions.bias\",\n]\n\n\ndef load_state(model_path):\n    st = os.path.join(model_path, \"model.safetensors\")\n    if os.path.exists(st):\n        return load_file(st)\n    return torch.load(os.path.join(model_path, \"pytorch_model.bin\"),\n                      map_location=\"cpu\")\n\n\ndef get(params, name):\n    if name in params:\n        return params[name]\n    alt = name.replace(\".gamma\", \".weight\").replace(\".beta\", \".bias\")\n    if alt in params:\n        return params[alt]\n    raise KeyError(name)\n\n\ndef save_tensor(f, t, transpose=False):\n    t = t.detach().to(torch.float32).cpu()\n    if transpose:\n        t = t.t()\n    f.write(np.ascontiguousarray(t.numpy(), dtype=\"float32\").tobytes())\n\n\ndef save_norm(f, params, prefix):\n    # rms_norm has only a gamma weight\n    save_tensor(f, get(params, prefix + \".gamma\"))\n\n\ndef save_fc(f, params, prefix):\n    save_tensor(f, params[prefix + \".weight\"], transpose=True)\n    save_tensor(f, params[prefix + \".bias\"])\n\n\ndef convert(params, num_layers, f):\n    save_tensor(f, params[\"bert.embeddings.word_embeddings.weight\"])\n    save_norm(f, params, \"bert.embeddings.LayerNorm\")\n    for i in range(num_layers):\n        p = f\"bert.encoder.layer.{i}.\"\n        save_fc(f, params, p + \"attention.self.query\")\n        save_fc(f, params, p + \"attention.self.key\")\n        save_fc(f, params, p + \"attention.self.value\")\n        save_fc(f, params, p + \"attention.output.dense\")\n        save_norm(f, params, p + \"attention.output.LayerNorm\")\n        save_fc(f, params, p + \"intermediate.dense\")\n        save_fc(f, params, p + \"output.dense\")\n        save_norm(f, params, p + \"output.LayerNorm\")\n    save_fc(f, params, \"cls.predictions.transform.dense\")\n    save_norm(f, params, \"cls.predictions.transform.LayerNorm\")\n\n\nif __name__ == \"__main__\":\n    ap = argparse.ArgumentParser()\n    ap.add_argument(\"--model_path\", default=\"./\")\n    ap.add_argument(\"--output_name\", default=\"./nntr_bert_fp32.bin\")\n    args = ap.parse_args()\n\n    with open(os.path.join(args.model_path, \"config.json\")) as cf:\n        cfg = json.load(cf)\n    params = load_state(args.model_path)\n    with open(args.output_name, \"wb\") as out:\n        convert(params, cfg[\"num_hidden_layers\"], out)\n    print(\"saved\", args.output_name, \"(skipped:\", \", \".join(SKIPPED), \")\")\n",
+      "source_entry": "",
+      "source_status": "",
+      "needs_review": true,
+      "status": "generated",
+      "entry_id": "converter:workbench/bert_for_masked_lm@8c8edeeae5"
+    }
+  ],
+  "other_config": {
+    "hidden_size": 768,
+    "layer_norm_eps": 1e-12,
+    "num_hidden_layers": 12
+  },
+  "summary": {
+    "reuse": 0,
+    "to_review": 5,
+    "checks_passed": true
+  }
+}

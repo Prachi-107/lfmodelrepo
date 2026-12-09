@@ -1,0 +1,300 @@
+{
+  "model_id": "LiquidAI/LFM2-350M",
+  "hf_architecture": "Lfm2ForCausalLM",
+  "prefix": "Lfm2",
+  "slug": "lfm2",
+  "transformer_class": "Lfm2WorkbenchTransformer",
+  "causallm_class": "Lfm2WorkbenchCausalLM",
+  "header_name": "lfm2_workbench_causallm.h",
+  "source_name": "lfm2_workbench_causallm.cpp",
+  "hooks": {
+    "constructModel": {
+      "hook": "constructModel",
+      "action": "copy",
+      "state": "needs_verification",
+      "entry_id": "model:lfm2",
+      "entry_status": "approved",
+      "owner_class": "lfm2 (hand-written model)",
+      "code": "",
+      "features": [
+        "decoder_stack",
+        "embedding",
+        "lfm2_model",
+        "lm_head_tied"
+      ],
+      "new": [],
+      "examples": []
+    },
+    "createTransformerDecoderBlock": {
+      "hook": "createTransformerDecoderBlock",
+      "action": "copy",
+      "state": "needs_verification",
+      "entry_id": "model:lfm2",
+      "entry_status": "approved",
+      "owner_class": "lfm2 (hand-written model)",
+      "code": "",
+      "features": [
+        "lfm2_model"
+      ],
+      "new": [],
+      "examples": []
+    },
+    "createAttention": {
+      "hook": "createAttention",
+      "action": "copy",
+      "state": "needs_verification",
+      "entry_id": "model:lfm2",
+      "entry_status": "approved",
+      "owner_class": "lfm2 (hand-written model)",
+      "code": "",
+      "features": [
+        "lfm2_model",
+        "rope_default"
+      ],
+      "new": [],
+      "examples": []
+    },
+    "createMlp": {
+      "hook": "createMlp",
+      "action": "copy",
+      "state": "needs_verification",
+      "entry_id": "model:lfm2",
+      "entry_status": "approved",
+      "owner_class": "lfm2 (hand-written model)",
+      "code": "",
+      "features": [
+        "lfm2_model"
+      ],
+      "new": [],
+      "examples": []
+    }
+  },
+  "converter_action": "write",
+  "converter_entry": "",
+  "converter_status": "",
+  "whole_model": {
+    "feature": "lfm2_model",
+    "entry": "model:lfm2",
+    "status": "approved",
+    "state": "needs_verification"
+  },
+  "tensors": {
+    "embed_tokens.weight": [
+      65536,
+      1024
+    ],
+    "embedding_norm.weight": [
+      1024
+    ],
+    "layers.*.conv.conv.weight": [
+      1024,
+      1,
+      3
+    ],
+    "layers.*.conv.in_proj.weight": [
+      3072,
+      1024
+    ],
+    "layers.*.conv.out_proj.weight": [
+      1024,
+      1024
+    ],
+    "layers.*.feed_forward.w1.weight": [
+      4608,
+      1024
+    ],
+    "layers.*.feed_forward.w2.weight": [
+      1024,
+      4608
+    ],
+    "layers.*.feed_forward.w3.weight": [
+      4608,
+      1024
+    ],
+    "layers.*.ffn_norm.weight": [
+      1024
+    ],
+    "layers.*.operator_norm.weight": [
+      1024
+    ],
+    "layers.*.self_attn.k_layernorm.weight": [
+      64
+    ],
+    "layers.*.self_attn.k_proj.weight": [
+      512,
+      1024
+    ],
+    "layers.*.self_attn.out_proj.weight": [
+      1024,
+      1024
+    ],
+    "layers.*.self_attn.q_layernorm.weight": [
+      64
+    ],
+    "layers.*.self_attn.q_proj.weight": [
+      1024,
+      1024
+    ],
+    "layers.*.self_attn.v_proj.weight": [
+      512,
+      1024
+    ]
+  },
+  "tensor_counts": {
+    "embed_tokens.weight": 1,
+    "embedding_norm.weight": 1,
+    "layers.*.conv.conv.weight": 10,
+    "layers.*.conv.in_proj.weight": 10,
+    "layers.*.conv.out_proj.weight": 10,
+    "layers.*.feed_forward.w1.weight": 16,
+    "layers.*.feed_forward.w2.weight": 16,
+    "layers.*.feed_forward.w3.weight": 16,
+    "layers.*.ffn_norm.weight": 16,
+    "layers.*.operator_norm.weight": 16,
+    "layers.*.self_attn.k_layernorm.weight": 6,
+    "layers.*.self_attn.k_proj.weight": 6,
+    "layers.*.self_attn.out_proj.weight": 6,
+    "layers.*.self_attn.q_layernorm.weight": 6,
+    "layers.*.self_attn.q_proj.weight": 6,
+    "layers.*.self_attn.v_proj.weight": 6
+  },
+  "tensor_examples": {
+    "embed_tokens.weight": "model.embed_tokens.weight",
+    "embedding_norm.weight": "model.embedding_norm.weight",
+    "layers.*.conv.conv.weight": "model.layers.0.conv.conv.weight",
+    "layers.*.conv.in_proj.weight": "model.layers.0.conv.in_proj.weight",
+    "layers.*.conv.out_proj.weight": "model.layers.0.conv.out_proj.weight",
+    "layers.*.feed_forward.w1.weight": "model.layers.0.feed_forward.w1.weight",
+    "layers.*.feed_forward.w2.weight": "model.layers.0.feed_forward.w2.weight",
+    "layers.*.feed_forward.w3.weight": "model.layers.0.feed_forward.w3.weight",
+    "layers.*.ffn_norm.weight": "model.layers.0.ffn_norm.weight",
+    "layers.*.operator_norm.weight": "model.layers.0.operator_norm.weight",
+    "layers.*.self_attn.k_layernorm.weight": "model.layers.10.self_attn.k_layernorm.weight",
+    "layers.*.self_attn.k_proj.weight": "model.layers.10.self_attn.k_proj.weight",
+    "layers.*.self_attn.out_proj.weight": "model.layers.10.self_attn.out_proj.weight",
+    "layers.*.self_attn.q_layernorm.weight": "model.layers.10.self_attn.q_layernorm.weight",
+    "layers.*.self_attn.q_proj.weight": "model.layers.10.self_attn.q_proj.weight",
+    "layers.*.self_attn.v_proj.weight": "model.layers.10.self_attn.v_proj.weight"
+  },
+  "tensors_whole_model": true,
+  "known_layer_types": [
+    "causal_conv1d",
+    "custom_multiply",
+    "deberta_attention",
+    "embedding_layer",
+    "embedding_normalize",
+    "embedding_pooling",
+    "gpt_oss_moe",
+    "gpt_oss_moe_slim_cached",
+    "lm_head",
+    "logit_softcapping",
+    "mha_core",
+    "moe_cached_slim",
+    "moe_slim",
+    "per_layer_slice",
+    "qkv_layer",
+    "qwen_moe",
+    "reshaped_rms_norm",
+    "rms_norm",
+    "rms_reverse_norm",
+    "scalar_multiply",
+    "shared_fully_connected",
+    "swiglu",
+    "tie_word_embeddings"
+  ],
+  "core_layer_types": [
+    "activation",
+    "add",
+    "addition",
+    "attention",
+    "backbone_nnstreamer",
+    "backbone_tflite",
+    "batch_normalization",
+    "cast",
+    "centroid_knn",
+    "channel_shuffle",
+    "concat",
+    "constant_derivative",
+    "conv1d",
+    "conv2d",
+    "conv2dtranspose",
+    "cos",
+    "cross",
+    "cross_sigmoid",
+    "cross_softmax",
+    "depthwiseconv2d",
+    "divide",
+    "dropout",
+    "embedding",
+    "flatten",
+    "fully_connected",
+    "gather",
+    "gru",
+    "grucell",
+    "identity",
+    "input",
+    "kld",
+    "layer_normalization",
+    "lstm",
+    "lstmcell",
+    "matmul",
+    "mol_attention",
+    "mse",
+    "multi_head_attention",
+    "multiout",
+    "multiply",
+    "negative",
+    "permute",
+    "pooling2d",
+    "positional_encoding",
+    "pow",
+    "preprocess_flip",
+    "preprocess_l2norm",
+    "preprocess_translate",
+    "reduce_mean",
+    "reduce_sum",
+    "reshape",
+    "rmsnorm",
+    "rnn",
+    "rnncell",
+    "sin",
+    "slice",
+    "split",
+    "sqrt",
+    "subtract",
+    "swiglu",
+    "tan",
+    "time_dist",
+    "transpose",
+    "upsample2d",
+    "weight",
+    "zoneout_lstmcell"
+  ],
+  "layer_classes": {
+    "causal_conv1d": "CausalConv1DLayer",
+    "custom_multiply": "CustomMultiplyLayer",
+    "deberta_attention": "MaxRelativePositions",
+    "embedding_layer": "QuantizedLutPath",
+    "embedding_normalize": "EmbeddingNormalizeLayer",
+    "embedding_pooling": "WordEmbeddingDimension",
+    "gpt_oss_moe": "GptOssMoELayer",
+    "gpt_oss_moe_slim_cached": "CachedSlimGptOssMoELayer",
+    "lm_head": "LmHeadLayer",
+    "logit_softcapping": "LogitSoftcapActivation",
+    "mha_core": "NumHeads_KV",
+    "moe_cached_slim": "CachedSlimMoELayer",
+    "moe_slim": "SlimMoELayer",
+    "per_layer_slice": "LayerIndex",
+    "qkv_layer": "QUnit",
+    "qwen_moe": "MoELayer",
+    "reshaped_rms_norm": "ReshapedRMSNormLayer",
+    "rms_norm": "RMSNormLayer",
+    "rms_reverse_norm": "final",
+    "scalar_multiply": "ScalarMultiplier",
+    "shared_fully_connected": "SharedMode",
+    "swiglu": "SwiGLULayer",
+    "tie_word_embeddings": "TieWordEmbedding"
+  },
+  "learned": {},
+  "other_config": {}
+}

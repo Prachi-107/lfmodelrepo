@@ -1,0 +1,62 @@
+[
+ {
+  "key": "model.layers.0.conv.in_proj",
+  "in": 64,
+  "out": 192
+ },
+ {
+  "key": "model.layers.0.conv.out_proj",
+  "in": 64,
+  "out": 64
+ },
+ {
+  "key": "model.layers.0.feed_forward.w3",
+  "in": 64,
+  "out": 256
+ },
+ {
+  "key": "model.layers.0.feed_forward.w1",
+  "in": 64,
+  "out": 256
+ },
+ {
+  "key": "model.layers.0.feed_forward.w2",
+  "in": 256,
+  "out": 64
+ },
+ {
+  "key": "model.layers.1.self_attn.q_proj",
+  "in": 64,
+  "out": 64
+ },
+ {
+  "key": "model.layers.1.self_attn.k_proj",
+  "in": 64,
+  "out": 32
+ },
+ {
+  "key": "model.layers.1.self_attn.v_proj",
+  "in": 64,
+  "out": 32
+ },
+ {
+  "key": "model.layers.1.self_attn.out_proj",
+  "in": 64,
+  "out": 64
+ },
+ {
+  "key": "model.layers.1.feed_forward.w3",
+  "in": 64,
+  "out": 256
+ },
+ {
+  "key": "model.layers.1.feed_forward.w1",
+  "in": 64,
+  "out": 256
+ },
+ {
+  "key": "model.layers.1.feed_forward.w2",
+  "in": 256,
+  "out": 64
+ }
+]

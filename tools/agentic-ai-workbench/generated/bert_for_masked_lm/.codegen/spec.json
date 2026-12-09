@@ -1,0 +1,517 @@
+{
+  "model_id": "bert-base-uncased",
+  "hf_architecture": "BertForMaskedLM",
+  "prefix": "BertForMaskedLM",
+  "slug": "bert_for_masked_lm",
+  "transformer_class": "BertForMaskedLMWorkbenchTransformer",
+  "causallm_class": "BertForMaskedLMWorkbenchCausalLM",
+  "header_name": "bert_for_masked_lm_workbench_causallm.h",
+  "source_name": "bert_for_masked_lm_workbench_causallm.cpp",
+  "hooks": {
+    "constructModel": {
+      "hook": "constructModel",
+      "action": "write",
+      "state": "new",
+      "entry_id": "",
+      "entry_status": "",
+      "owner_class": "",
+      "code": "",
+      "features": [
+        "lm_head_tied"
+      ],
+      "new": [
+        "tensor bert.embeddings.position_embeddings.weight (x1)",
+        "tensor bert.embeddings.token_type_embeddings.weight (x1)",
+        "tensor bert.embeddings.word_embeddings.weight (x1)",
+        "config max_position_embeddings = 512",
+        "config position_embedding_type = \"absolute\"",
+        "config type_vocab_size = 2",
+        "config vocab_size = 30522"
+      ],
+      "examples": [
+        "hook:Transformer::constructModel",
+        "hook:CausalLM::constructModel",
+        "hook:SentenceTransformer::constructModel"
+      ]
+    },
+    "createTransformerDecoderBlock": {
+      "hook": "createTransformerDecoderBlock",
+      "action": "write",
+      "state": "new",
+      "entry_id": "",
+      "entry_status": "",
+      "owner_class": "",
+      "code": "",
+      "features": [],
+      "new": [
+        "tensor bert.embeddings.LayerNorm.beta (x1)",
+        "tensor bert.embeddings.LayerNorm.gamma (x1)",
+        "tensor bert.encoder.layer.*.output.LayerNorm.beta (x12)",
+        "tensor bert.encoder.layer.*.output.LayerNorm.gamma (x12)",
+        "tensor cls.predictions.transform.LayerNorm.beta (x1)",
+        "tensor cls.predictions.transform.LayerNorm.gamma (x1)"
+      ],
+      "examples": []
+    },
+    "createAttention": {
+      "hook": "createAttention",
+      "action": "write",
+      "state": "new",
+      "entry_id": "",
+      "entry_status": "",
+      "owner_class": "",
+      "code": "",
+      "features": [
+        "rope_default"
+      ],
+      "new": [
+        "tensor bert.encoder.layer.*.attention.output.LayerNorm.beta (x12)",
+        "tensor bert.encoder.layer.*.attention.output.LayerNorm.gamma (x12)",
+        "tensor bert.encoder.layer.*.attention.output.dense.bias (x12)",
+        "tensor bert.encoder.layer.*.attention.output.dense.weight (x12)",
+        "tensor bert.encoder.layer.*.attention.self.key.bias (x12)",
+        "tensor bert.encoder.layer.*.attention.self.key.weight (x12)",
+        "tensor bert.encoder.layer.*.attention.self.query.bias (x12)",
+        "tensor bert.encoder.layer.*.attention.self.query.weight (x12)",
+        "tensor bert.encoder.layer.*.attention.self.value.bias (x12)",
+        "tensor bert.encoder.layer.*.attention.self.value.weight (x12)",
+        "tensor cls.seq_relationship.bias (x1)",
+        "tensor cls.seq_relationship.weight (x1)",
+        "config num_attention_heads = 12"
+      ],
+      "examples": [
+        "hook:BertTransformer::createAttention",
+        "hook:Transformer::createAttention",
+        "hook:Qwen2Transformer::createAttention"
+      ]
+    },
+    "createMlp": {
+      "hook": "createMlp",
+      "action": "write",
+      "state": "new",
+      "entry_id": "",
+      "entry_status": "",
+      "owner_class": "",
+      "code": "",
+      "features": [],
+      "new": [
+        "tensor bert.encoder.layer.*.intermediate.dense.bias (x12)",
+        "tensor bert.encoder.layer.*.intermediate.dense.weight (x12)",
+        "config hidden_act = \"gelu\"",
+        "config intermediate_size = 3072"
+      ],
+      "examples": [
+        "hook:BertTransformer::createMlp",
+        "hook:Transformer::createMlp",
+        "hook:TimmViTTransformer::createMlp"
+      ]
+    }
+  },
+  "converter_action": "write",
+  "converter_entry": "",
+  "converter_status": "",
+  "whole_model": null,
+  "tensors": {
+    "bert.embeddings.LayerNorm.beta": [
+      768
+    ],
+    "bert.embeddings.LayerNorm.gamma": [
+      768
+    ],
+    "bert.embeddings.position_embeddings.weight": [
+      512,
+      768
+    ],
+    "bert.embeddings.token_type_embeddings.weight": [
+      2,
+      768
+    ],
+    "bert.embeddings.word_embeddings.weight": [
+      30522,
+      768
+    ],
+    "bert.encoder.layer.*.attention.output.LayerNorm.beta": [
+      768
+    ],
+    "bert.encoder.layer.*.attention.output.LayerNorm.gamma": [
+      768
+    ],
+    "bert.encoder.layer.*.attention.output.dense.bias": [
+      768
+    ],
+    "bert.encoder.layer.*.attention.output.dense.weight": [
+      768,
+      768
+    ],
+    "bert.encoder.layer.*.attention.self.key.bias": [
+      768
+    ],
+    "bert.encoder.layer.*.attention.self.key.weight": [
+      768,
+      768
+    ],
+    "bert.encoder.layer.*.attention.self.query.bias": [
+      768
+    ],
+    "bert.encoder.layer.*.attention.self.query.weight": [
+      768,
+      768
+    ],
+    "bert.encoder.layer.*.attention.self.value.bias": [
+      768
+    ],
+    "bert.encoder.layer.*.attention.self.value.weight": [
+      768,
+      768
+    ],
+    "bert.encoder.layer.*.intermediate.dense.bias": [
+      3072
+    ],
+    "bert.encoder.layer.*.intermediate.dense.weight": [
+      3072,
+      768
+    ],
+    "bert.encoder.layer.*.output.LayerNorm.beta": [
+      768
+    ],
+    "bert.encoder.layer.*.output.LayerNorm.gamma": [
+      768
+    ],
+    "bert.encoder.layer.*.output.dense.bias": [
+      768
+    ],
+    "bert.encoder.layer.*.output.dense.weight": [
+      768,
+      3072
+    ],
+    "bert.pooler.dense.bias": [
+      768
+    ],
+    "bert.pooler.dense.weight": [
+      768,
+      768
+    ],
+    "cls.predictions.bias": [
+      30522
+    ],
+    "cls.predictions.transform.LayerNorm.beta": [
+      768
+    ],
+    "cls.predictions.transform.LayerNorm.gamma": [
+      768
+    ],
+    "cls.predictions.transform.dense.bias": [
+      768
+    ],
+    "cls.predictions.transform.dense.weight": [
+      768,
+      768
+    ],
+    "cls.seq_relationship.bias": [
+      2
+    ],
+    "cls.seq_relationship.weight": [
+      2,
+      768
+    ]
+  },
+  "tensor_counts": {
+    "bert.embeddings.LayerNorm.beta": 1,
+    "bert.embeddings.LayerNorm.gamma": 1,
+    "bert.embeddings.position_embeddings.weight": 1,
+    "bert.embeddings.token_type_embeddings.weight": 1,
+    "bert.embeddings.word_embeddings.weight": 1,
+    "bert.encoder.layer.*.attention.output.LayerNorm.beta": 12,
+    "bert.encoder.layer.*.attention.output.LayerNorm.gamma": 12,
+    "bert.encoder.layer.*.attention.output.dense.bias": 12,
+    "bert.encoder.layer.*.attention.output.dense.weight": 12,
+    "bert.encoder.layer.*.attention.self.key.bias": 12,
+    "bert.encoder.layer.*.attention.self.key.weight": 12,
+    "bert.encoder.layer.*.attention.self.query.bias": 12,
+    "bert.encoder.layer.*.attention.self.query.weight": 12,
+    "bert.encoder.layer.*.attention.self.value.bias": 12,
+    "bert.encoder.layer.*.attention.self.value.weight": 12,
+    "bert.encoder.layer.*.intermediate.dense.bias": 12,
+    "bert.encoder.layer.*.intermediate.dense.weight": 12,
+    "bert.encoder.layer.*.output.LayerNorm.beta": 12,
+    "bert.encoder.layer.*.output.LayerNorm.gamma": 12,
+    "bert.encoder.layer.*.output.dense.bias": 12,
+    "bert.encoder.layer.*.output.dense.weight": 12,
+    "bert.pooler.dense.bias": 1,
+    "bert.pooler.dense.weight": 1,
+    "cls.predictions.bias": 1,
+    "cls.predictions.transform.LayerNorm.beta": 1,
+    "cls.predictions.transform.LayerNorm.gamma": 1,
+    "cls.predictions.transform.dense.bias": 1,
+    "cls.predictions.transform.dense.weight": 1,
+    "cls.seq_relationship.bias": 1,
+    "cls.seq_relationship.weight": 1
+  },
+  "tensors_whole_model": false,
+  "known_layer_types": [
+    "causal_conv1d",
+    "custom_multiply",
+    "deberta_attention",
+    "embedding_layer",
+    "embedding_normalize",
+    "embedding_pooling",
+    "gpt_oss_moe",
+    "gpt_oss_moe_slim_cached",
+    "lm_head",
+    "logit_softcapping",
+    "mha_core",
+    "moe_cached_slim",
+    "moe_slim",
+    "per_layer_slice",
+    "qkv_layer",
+    "qwen_moe",
+    "reshaped_rms_norm",
+    "rms_norm",
+    "rms_reverse_norm",
+    "scalar_multiply",
+    "shared_fully_connected",
+    "swiglu",
+    "tie_word_embeddings"
+  ],
+  "layer_classes": {
+    "causal_conv1d": "CausalConv1DLayer",
+    "custom_multiply": "CustomMultiplyLayer",
+    "deberta_attention": "MaxRelativePositions",
+    "embedding_layer": "QuantizedLutPath",
+    "embedding_normalize": "EmbeddingNormalizeLayer",
+    "embedding_pooling": "WordEmbeddingDimension",
+    "gpt_oss_moe": "GptOssMoELayer",
+    "gpt_oss_moe_slim_cached": "CachedSlimGptOssMoELayer",
+    "lm_head": "LmHeadLayer",
+    "logit_softcapping": "LogitSoftcapActivation",
+    "mha_core": "NumHeads_KV",
+    "moe_cached_slim": "CachedSlimMoELayer",
+    "moe_slim": "SlimMoELayer",
+    "per_layer_slice": "LayerIndex",
+    "qkv_layer": "QUnit",
+    "qwen_moe": "MoELayer",
+    "reshaped_rms_norm": "ReshapedRMSNormLayer",
+    "rms_norm": "RMSNormLayer",
+    "rms_reverse_norm": "final",
+    "scalar_multiply": "ScalarMultiplier",
+    "shared_fully_connected": "SharedMode",
+    "swiglu": "SwiGLULayer",
+    "tie_word_embeddings": "TieWordEmbedding"
+  },
+  "learned": {
+    "constructModel": {
+      "id": "learned_bert_for_masked_lm_constructModel",
+      "label": "constructModel part first generated for bert-base-uncased",
+      "hooks": [
+        "constructModel"
+      ],
+      "from": [
+        "bert_for_masked_lm"
+      ],
+      "when": [
+        {
+          "tensor": "bert.embeddings.position_embeddings.weight"
+        },
+        {
+          "tensor": "bert.embeddings.token_type_embeddings.weight"
+        },
+        {
+          "tensor": "bert.embeddings.word_embeddings.weight"
+        },
+        {
+          "config": "max_position_embeddings",
+          "op": "eq",
+          "value": 512
+        },
+        {
+          "config": "position_embedding_type",
+          "op": "eq",
+          "value": "absolute"
+        },
+        {
+          "config": "type_vocab_size",
+          "op": "eq",
+          "value": 2
+        },
+        {
+          "config": "vocab_size",
+          "op": "eq",
+          "value": 30522
+        }
+      ],
+      "claims": {
+        "tensors": [
+          "bert.embeddings.position_embeddings.weight",
+          "bert.embeddings.token_type_embeddings.weight",
+          "bert.embeddings.word_embeddings.weight"
+        ],
+        "config": [
+          "max_position_embeddings",
+          "position_embedding_type",
+          "type_vocab_size",
+          "vocab_size"
+        ]
+      },
+      "note": "Learned from an approved generated model; ticks for checkpoints with the same evidence."
+    },
+    "createTransformerDecoderBlock": {
+      "id": "learned_bert_for_masked_lm_createTransformerDecoderBlock",
+      "label": "createTransformerDecoderBlock part first generated for bert-base-uncased",
+      "hooks": [
+        "createTransformerDecoderBlock"
+      ],
+      "from": [
+        "bert_for_masked_lm"
+      ],
+      "when": [
+        {
+          "tensor": "bert.embeddings.LayerNorm.beta"
+        },
+        {
+          "tensor": "bert.embeddings.LayerNorm.gamma"
+        },
+        {
+          "tensor": "bert.encoder.layer.*.output.LayerNorm.beta"
+        },
+        {
+          "tensor": "bert.encoder.layer.*.output.LayerNorm.gamma"
+        },
+        {
+          "tensor": "cls.predictions.transform.LayerNorm.beta"
+        },
+        {
+          "tensor": "cls.predictions.transform.LayerNorm.gamma"
+        }
+      ],
+      "claims": {
+        "tensors": [
+          "bert.embeddings.LayerNorm.beta",
+          "bert.embeddings.LayerNorm.gamma",
+          "bert.encoder.layer.*.output.LayerNorm.beta",
+          "bert.encoder.layer.*.output.LayerNorm.gamma",
+          "cls.predictions.transform.LayerNorm.beta",
+          "cls.predictions.transform.LayerNorm.gamma"
+        ],
+        "config": []
+      },
+      "note": "Learned from an approved generated model; ticks for checkpoints with the same evidence."
+    },
+    "createAttention": {
+      "id": "learned_bert_for_masked_lm_createAttention",
+      "label": "createAttention part first generated for bert-base-uncased",
+      "hooks": [
+        "createAttention"
+      ],
+      "from": [
+        "bert_for_masked_lm"
+      ],
+      "when": [
+        {
+          "tensor": "bert.encoder.layer.*.attention.output.LayerNorm.beta"
+        },
+        {
+          "tensor": "bert.encoder.layer.*.attention.output.LayerNorm.gamma"
+        },
+        {
+          "tensor": "bert.encoder.layer.*.attention.output.dense.bias"
+        },
+        {
+          "tensor": "bert.encoder.layer.*.attention.output.dense.weight"
+        },
+        {
+          "tensor": "bert.encoder.layer.*.attention.self.key.bias"
+        },
+        {
+          "tensor": "bert.encoder.layer.*.attention.self.key.weight"
+        },
+        {
+          "tensor": "bert.encoder.layer.*.attention.self.query.bias"
+        },
+        {
+          "tensor": "bert.encoder.layer.*.attention.self.query.weight"
+        },
+        {
+          "tensor": "bert.encoder.layer.*.attention.self.value.bias"
+        },
+        {
+          "tensor": "bert.encoder.layer.*.attention.self.value.weight"
+        },
+        {
+          "tensor": "cls.seq_relationship.bias"
+        },
+        {
+          "tensor": "cls.seq_relationship.weight"
+        },
+        {
+          "config": "num_attention_heads",
+          "op": "eq",
+          "value": 12
+        }
+      ],
+      "claims": {
+        "tensors": [
+          "bert.encoder.layer.*.attention.output.LayerNorm.beta",
+          "bert.encoder.layer.*.attention.output.LayerNorm.gamma",
+          "bert.encoder.layer.*.attention.output.dense.bias",
+          "bert.encoder.layer.*.attention.output.dense.weight",
+          "bert.encoder.layer.*.attention.self.key.bias",
+          "bert.encoder.layer.*.attention.self.key.weight",
+          "bert.encoder.layer.*.attention.self.query.bias",
+          "bert.encoder.layer.*.attention.self.query.weight",
+          "bert.encoder.layer.*.attention.self.value.bias",
+          "bert.encoder.layer.*.attention.self.value.weight",
+          "cls.seq_relationship.bias",
+          "cls.seq_relationship.weight"
+        ],
+        "config": [
+          "num_attention_heads"
+        ]
+      },
+      "note": "Learned from an approved generated model; ticks for checkpoints with the same evidence."
+    },
+    "createMlp": {
+      "id": "learned_bert_for_masked_lm_createMlp",
+      "label": "createMlp part first generated for bert-base-uncased",
+      "hooks": [
+        "createMlp"
+      ],
+      "from": [
+        "bert_for_masked_lm"
+      ],
+      "when": [
+        {
+          "tensor": "bert.encoder.layer.*.intermediate.dense.bias"
+        },
+        {
+          "tensor": "bert.encoder.layer.*.intermediate.dense.weight"
+        },
+        {
+          "config": "hidden_act",
+          "op": "eq",
+          "value": "gelu"
+        },
+        {
+          "config": "intermediate_size",
+          "op": "eq",
+          "value": 3072
+        }
+      ],
+      "claims": {
+        "tensors": [
+          "bert.encoder.layer.*.intermediate.dense.bias",
+          "bert.encoder.layer.*.intermediate.dense.weight"
+        ],
+        "config": [
+          "hidden_act",
+          "intermediate_size"
+        ]
+      },
+      "note": "Learned from an approved generated model; ticks for checkpoints with the same evidence."
+    }
+  },
+  "other_config": {
+    "hidden_size": 768,
+    "layer_norm_eps": 1e-12,
+    "num_hidden_layers": 12
+  }
+}

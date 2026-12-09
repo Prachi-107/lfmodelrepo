@@ -1,0 +1,436 @@
+{
+ "fc_layout": [
+  {
+   "name": "layer0_wq",
+   "weight": [
+    64,
+    128
+   ],
+   "lora": true
+  },
+  {
+   "name": "layer0_wk",
+   "weight": [
+    64,
+    64
+   ],
+   "lora": true
+  },
+  {
+   "name": "layer0_wv",
+   "weight": [
+    64,
+    64
+   ],
+   "lora": true
+  },
+  {
+   "name": "layer0_attention_out",
+   "weight": [
+    128,
+    64
+   ],
+   "lora": true
+  },
+  {
+   "name": "layer0_ffn_up",
+   "weight": [
+    64,
+    64
+   ],
+   "lora": true
+  },
+  {
+   "name": "layer0_ffn_gate",
+   "weight": [
+    64,
+    64
+   ],
+   "lora": true
+  },
+  {
+   "name": "layer0_ffn_down",
+   "weight": [
+    64,
+    64
+   ],
+   "lora": true
+  },
+  {
+   "name": "layer1_wq",
+   "weight": [
+    64,
+    128
+   ],
+   "lora": true
+  },
+  {
+   "name": "layer1_wk",
+   "weight": [
+    64,
+    64
+   ],
+   "lora": true
+  },
+  {
+   "name": "layer1_wv",
+   "weight": [
+    64,
+    64
+   ],
+   "lora": true
+  },
+  {
+   "name": "layer1_attention_out",
+   "weight": [
+    128,
+    64
+   ],
+   "lora": true
+  },
+  {
+   "name": "layer1_ffn_up",
+   "weight": [
+    64,
+    64
+   ],
+   "lora": true
+  },
+  {
+   "name": "layer1_ffn_gate",
+   "weight": [
+    64,
+    64
+   ],
+   "lora": true
+  },
+  {
+   "name": "layer1_ffn_down",
+   "weight": [
+    64,
+    64
+   ],
+   "lora": true
+  }
+ ],
+ "lora_layout": [
+  {
+   "name": "layer0_wq:loraA",
+   "dim": [
+    1,
+    1,
+    64,
+    4
+   ],
+   "len": 256
+  },
+  {
+   "name": "layer0_wq:loraB",
+   "dim": [
+    1,
+    1,
+    4,
+    128
+   ],
+   "len": 512
+  },
+  {
+   "name": "layer0_wk:loraA",
+   "dim": [
+    1,
+    1,
+    64,
+    4
+   ],
+   "len": 256
+  },
+  {
+   "name": "layer0_wk:loraB",
+   "dim": [
+    1,
+    1,
+    4,
+    64
+   ],
+   "len": 256
+  },
+  {
+   "name": "layer0_wv:loraA",
+   "dim": [
+    1,
+    1,
+    64,
+    4
+   ],
+   "len": 256
+  },
+  {
+   "name": "layer0_wv:loraB",
+   "dim": [
+    1,
+    1,
+    4,
+    64
+   ],
+   "len": 256
+  },
+  {
+   "name": "layer0_attention_out:loraA",
+   "dim": [
+    1,
+    1,
+    128,
+    4
+   ],
+   "len": 512
+  },
+  {
+   "name": "layer0_attention_out:loraB",
+   "dim": [
+    1,
+    1,
+    4,
+    64
+   ],
+   "len": 256
+  },
+  {
+   "name": "layer0_ffn_up:loraA",
+   "dim": [
+    1,
+    1,
+    64,
+    4
+   ],
+   "len": 256
+  },
+  {
+   "name": "layer0_ffn_up:loraB",
+   "dim": [
+    1,
+    1,
+    4,
+    64
+   ],
+   "len": 256
+  },
+  {
+   "name": "layer0_ffn_gate:loraA",
+   "dim": [
+    1,
+    1,
+    64,
+    4
+   ],
+   "len": 256
+  },
+  {
+   "name": "layer0_ffn_gate:loraB",
+   "dim": [
+    1,
+    1,
+    4,
+    64
+   ],
+   "len": 256
+  },
+  {
+   "name": "layer0_ffn_down:loraA",
+   "dim": [
+    1,
+    1,
+    64,
+    4
+   ],
+   "len": 256
+  },
+  {
+   "name": "layer0_ffn_down:loraB",
+   "dim": [
+    1,
+    1,
+    4,
+    64
+   ],
+   "len": 256
+  },
+  {
+   "name": "layer1_wq:loraA",
+   "dim": [
+    1,
+    1,
+    64,
+    4
+   ],
+   "len": 256
+  },
+  {
+   "name": "layer1_wq:loraB",
+   "dim": [
+    1,
+    1,
+    4,
+    128
+   ],
+   "len": 512
+  },
+  {
+   "name": "layer1_wk:loraA",
+   "dim": [
+    1,
+    1,
+    64,
+    4
+   ],
+   "len": 256
+  },
+  {
+   "name": "layer1_wk:loraB",
+   "dim": [
+    1,
+    1,
+    4,
+    64
+   ],
+   "len": 256
+  },
+  {
+   "name": "layer1_wv:loraA",
+   "dim": [
+    1,
+    1,
+    64,
+    4
+   ],
+   "len": 256
+  },
+  {
+   "name": "layer1_wv:loraB",
+   "dim": [
+    1,
+    1,
+    4,
+    64
+   ],
+   "len": 256
+  },
+  {
+   "name": "layer1_attention_out:loraA",
+   "dim": [
+    1,
+    1,
+    128,
+    4
+   ],
+   "len": 512
+  },
+  {
+   "name": "layer1_attention_out:loraB",
+   "dim": [
+    1,
+    1,
+    4,
+    64
+   ],
+   "len": 256
+  },
+  {
+   "name": "layer1_ffn_up:loraA",
+   "dim": [
+    1,
+    1,
+    64,
+    4
+   ],
+   "len": 256
+  },
+  {
+   "name": "layer1_ffn_up:loraB",
+   "dim": [
+    1,
+    1,
+    4,
+    64
+   ],
+   "len": 256
+  },
+  {
+   "name": "layer1_ffn_gate:loraA",
+   "dim": [
+    1,
+    1,
+    64,
+    4
+   ],
+   "len": 256
+  },
+  {
+   "name": "layer1_ffn_gate:loraB",
+   "dim": [
+    1,
+    1,
+    4,
+    64
+   ],
+   "len": 256
+  },
+  {
+   "name": "layer1_ffn_down:loraA",
+   "dim": [
+    1,
+    1,
+    64,
+    4
+   ],
+   "len": 256
+  },
+  {
+   "name": "layer1_ffn_down:loraB",
+   "dim": [
+    1,
+    1,
+    4,
+    64
+   ],
+   "len": 256
+  }
+ ],
+ "rank": 4,
+ "alpha": 8,
+ "lr": 1.0,
+ "adam_eps": 1.0,
+ "steps": 2,
+ "full_seq": true,
+ "input_ids": [
+  1,
+  4,
+  2,
+  3,
+  5,
+  6,
+  7,
+  8
+ ],
+ "labels": [
+  -1,
+  2,
+  3,
+  5,
+  6,
+  7,
+  8,
+  9
+ ],
+ "losses": [
+  5.09745455,
+  3.87829018
+ ],
+ "resume_loss": 3.87829018,
+ "adapters": {
+  "start": "C:\\Users\\Prachi Thakur\\Downloads\\nntrainer\\tools\\agentic-ai-workbench\\generated\\qwen3\\verify_train\\out_a\\lora_initial.bin",
+  "steps": [
+   "C:\\Users\\Prachi Thakur\\Downloads\\nntrainer\\tools\\agentic-ai-workbench\\generated\\qwen3\\verify_train\\out_a\\lora_epoch1.bin",
+   "C:\\Users\\Prachi Thakur\\Downloads\\nntrainer\\tools\\agentic-ai-workbench\\generated\\qwen3\\verify_train\\out_a\\lora_epoch2.bin"
+  ]
+ }
+}

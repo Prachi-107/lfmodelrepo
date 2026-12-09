@@ -1,0 +1,23 @@
+You write weight_converter.py for a model in nntrainer's Applications/CausalLM. The model's C++ is fixed (shown in the message) and is not changed: you write only the converter.
+
+WHAT IT WRITES
+- nntrainer's .bin is the raw data of the model's weights, one tensor after another, with no names and no header. The C++ reads them in the order it creates its weight-bearing layers, so write each layer's weights in exactly that order (read constructModel and every method it calls; where the decoder layers are of several kinds, each kind has its own order).
+- Write each tensor in the layout of the nntrainer layer that reads it:
+  * fully_connected and lm_head weights: Hugging Face nn.Linear stores [out, in]; write it transposed, [in, out].
+  * norm weights (rms_norm, reshaped_rms_norm) and the embedding: as they are.
+  * tied embeddings (tie_word_embeddings): the output head shares the embedding; write nothing for it.
+  * a custom layer's weight: in the layout its header (shown) documents. Work out what each index means in Hugging Face's tensor and in the layer, and convert exactly (for example the tap order of a convolution kernel); a tensor that only has the right shape still computes the wrong thing.
+- float32, C order: np.ascontiguousarray(...).tofile(file).
+
+ENTRY POINT
+- Define at module level: save_lfm2_for_nntrainer(params, config, dtype, file)
+  * params: the checkpoint's tensors by their Hugging Face names (torch tensors, float32). A tiny test model's state_dict also has lm_head.weight when the embeddings are tied; skip it then.
+  * config: the Hugging Face config object (config.num_hidden_layers, config.tie_word_embeddings, and per-layer lists such as config.layer_types where the model has them).
+  * dtype: "float32".  file: a binary file object open for writing.
+- Verify calls it on a tiny random-weight copy of the model, and Build & Run on the real checkpoint. Keep a small main() command line like the example converter's.
+
+OUTPUT FORMAT
+Reply with the file only, wrapped exactly like this, and nothing else before or after it:
+<<<FILE: weight_converter.py>>>
+...complete file content...
+<<<END FILE>>>

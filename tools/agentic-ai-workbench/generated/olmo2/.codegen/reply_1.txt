@@ -1,0 +1,306 @@
+<<<FILE: olmo2_workbench_causallm.h>>>
+// SPDX-License-Identifier: Apache-2.0
+/**
+ * @file   olmo2_workbench_causallm.h
+ * @brief  OLMo-2 (Olmo2ForCausalLM) causal language model.
+ * @note   OLMo-2 differences from llama:
+ *         - q_norm / k_norm are RMSNorms over the full projected width
+ *           (num_heads * head_dim), applied before RoPE.
+ *         - No pre-attention / pre-FFN norms. Instead the attention and MLP
+ *           outputs are normalised (post_attention_layernorm,
+ *           post_feedforward_layernorm) before being added to the residual.
+ */
+
+#ifndef __OLMO2_WORKBENCH_CAUSAL_LM_H__
+#define __OLMO2_WORKBENCH_CAUSAL_LM_H__
+
+#include <causal_lm.h>
+
+namespace causallm {
+
+/**
+ * @brief Olmo2WorkbenchTransformer class
+ */
+class Olmo2WorkbenchTransformer : virtual public Transformer {
+
+public:
+  static constexpr const char *architectures = "Olmo2WorkbenchTransformer";
+
+  Olmo2WorkbenchTransformer(json &cfg, json &generation_cfg, json &nntr_cfg);
+
+  virtual ~Olmo2WorkbenchTransformer() = default;
+
+  Tensor createAttention(const int layer_id, int seq_len, int n_heads,
+                         int head_dim, Tensor query, Tensor key,
+                         Tensor value) override;
+
+  Tensor createTransformerDecoderBlock(const int layer_id,
+                                       Tensor input) override;
+};
+
+/**
+ * @brief Olmo2WorkbenchCausalLM class
+ */
+class Olmo2WorkbenchCausalLM : public CausalLM,
+                               public Olmo2WorkbenchTransformer {
+
+public:
+  static constexpr const char *architectures = "Olmo2WorkbenchCausalLM";
+
+  Olmo2WorkbenchCausalLM(json &cfg, json &generation_cfg, json &nntr_cfg);
+
+  virtual ~Olmo2WorkbenchCausalLM() = default;
+};
+
+} // namespace causallm
+
+#endif /* __OLMO2_WORKBENCH_CAUSAL_LM_H__ */
+<<<END FILE>>>
+<<<FILE: olmo2_workbench_causallm.cpp>>>
+// SPDX-License-Identifier: Apache-2.0
+/**
+ * @file   olmo2_workbench_causallm.cpp
+ * @brief  OLMo-2 (Olmo2ForCausalLM) causal language model.
+ */
+#include "olmo2_workbench_causallm.h"
+
+namespace causallm {
+
+Olmo2WorkbenchTransformer::Olmo2WorkbenchTransformer(json &cfg,
+                                                     json &generation_cfg,
+                                                     json &nntr_cfg) :
+  Transformer(cfg, generation_cfg, nntr_cfg) {}
+
+Olmo2WorkbenchCausalLM::Olmo2WorkbenchCausalLM(json &cfg, json &generation_cfg,
+                                               json &nntr_cfg) :
+  Transformer(cfg, generation_cfg, nntr_cfg, ModelType::CAUSALLM),
+  CausalLM(cfg, generation_cfg, nntr_cfg),
+  Olmo2WorkbenchTransformer(cfg, generation_cfg, nntr_cfg) {}
+
+Tensor Olmo2WorkbenchTransformer::createAttention(const int layer_id,
+                                                  int seq_len, int n_heads,
+                                                  int head_dim, Tensor query,
+                                                  Tensor key, Tensor value) {
+
+  const std::string prefix = "layer" + std::to_string(layer_id);
+
+  // Q layer
+  LayerHandle wq(createLayer(
+    "fully_connected",
+    {withKey("name", prefix + "_wq"), withKey("unit", head_dim * n_heads),
+     withKey("disable_bias", "true"), withKey("weight_initializer", "ones"),
+     withKey("weight_dtype", FC_LAYER_DTYPE)}));
+  Tensor q = wq(query);
+
+  // Q norm: RMSNorm over the full projected width (n_heads * head_dim)
+  LayerHandle q_norm(
+    createLayer("rms_norm", {withKey("name", prefix + "_q_norm"),
+                             withKey("epsilon", std::to_string(NORM_EPS)),
+                             withKey("packed", "false")}));
+  Tensor q_normed = q_norm(q);
+
+  // K layer
+  LayerHandle wk(createLayer(
+    "fully_connected",
+    {withKey("name", prefix + "_wk"),
+     withKey("unit", head_dim * n_heads / GQA_SIZE),
+     withKey("disable_bias", "true"), withKey("weight_initializer", "ones"),
+     withKey("weight_dtype", FC_LAYER_DTYPE)}));
+  Tensor k = wk(key);
+
+  // K norm: RMSNorm over the full projected width (n_kv_heads * head_dim)
+  LayerHandle k_norm(
+    createLayer("rms_norm", {withKey("name", prefix + "_k_norm"),
+                             withKey("epsilon", std::to_string(NORM_EPS)),
+                             withKey("packed", "false")}));
+  Tensor k_normed = k_norm(k);
+
+  // V layer
+  LayerHandle wv(createLayer(
+    "fully_connected",
+    {withKey("name", prefix + "_wv"),
+     withKey("unit", head_dim * n_heads / GQA_SIZE),
+     withKey("disable_bias", "true"), withKey("weight_initializer", "ones"),
+     withKey("weight_dtype", FC_LAYER_DTYPE)}));
+  Tensor v = wv(value);
+
+  auto [cache_k, cache_v] = createKVCachePlaceholders(layer_id, n_heads);
+
+  // Attention core layer (RoPE applied internally, after q/k norm)
+  LayerHandle mha(createLayer(
+    "mha_core",
+    {withKey("name", prefix + "_attention"), withKey("num_heads", n_heads),
+     withKey("num_heads_kv", n_heads / GQA_SIZE),
+     withKey("max_timestep", std::to_string(MAX_SEQ_LEN)),
+     withKey("sliding_window", SLIDING_WINDOW),
+     withKey("rope_theta", ROPE_THETA),
+     withKey("max_position_embeddings", MAX_POSITION_EMBEDDINGS),
+     withKey("max_new_tokens", std::to_string(NUM_TO_GENERATE)),
+     withKey("is_causal", IS_CAUSAL ? "true" : "false")}));
+  Tensor a = mha({q_normed, k_normed, v, cache_k, cache_v});
+
+  // O layer
+  LayerHandle wo(createLayer(
+    "fully_connected",
+    {withKey("name", prefix + "_attention_out"), withKey("unit", DIM),
+     withKey("disable_bias", "true"), withKey("weight_initializer", "ones"),
+     withKey("weight_dtype", FC_LAYER_DTYPE)}));
+  return wo(a);
+}
+
+Tensor Olmo2WorkbenchTransformer::createTransformerDecoderBlock(
+  const int layer_id, Tensor input) {
+
+  const std::string prefix = "layer" + std::to_string(layer_id);
+
+  // Attention directly on the residual stream (no pre-norm)
+  Tensor att_out = createAttention(layer_id, INIT_SEQ_LEN, NUM_HEADS, HEAD_DIM,
+                                   input, input, input);
+
+  LayerHandle post_attn_norm(
+    createLayer("rms_norm", {withKey("name", prefix + "_post_attention_norm"),
+                             withKey("epsilon", std::to_string(NORM_EPS)),
+                             withKey("packed", "false")}));
+  Tensor post_normed = post_attn_norm(att_out);
+
+  LayerHandle decoder_add(
+    createLayer("addition", {withKey("name", prefix + "_decoder_add")}));
+  Tensor residual = decoder_add({input, post_normed});
+
+  // MLP directly on the residual stream (no pre-norm)
+  Tensor ffn_out = createMlp(layer_id, DIM, INTERMEDIATE_SIZE, residual);
+
+  LayerHandle post_ffn_norm(
+    createLayer("rms_norm", {withKey("name", prefix + "_post_ffn_norm"),
+                             withKey("epsilon", std::to_string(NORM_EPS)),
+                             withKey("packed", "false")}));
+  Tensor post_ffn = post_ffn_norm(ffn_out);
+
+  LayerHandle decoder_output(
+    createLayer("addition", {withKey("name", prefix + "_decoder_output")}));
+  return decoder_output({residual, post_ffn});
+}
+
+} // namespace causallm
+<<<END FILE>>>
+<<<FILE: weight_converter.py>>>
+# SPDX-License-Identifier: Apache-2.0
+## @file weight_converter.py
+## @brief Convert HF allenai/OLMo-2-0425-1B safetensors to nntrainer .bin
+##
+## Tensor order (must match layer creation order in the C++ model):
+##   embedding
+##   per layer: q_proj, q_norm, k_proj, k_norm, v_proj, o_proj,
+##              post_attention_layernorm, up_proj, gate_proj, down_proj,
+##              post_feedforward_layernorm
+##   final norm
+##   lm_head (unless tied)
+## Fully connected weights are transposed ([out,in] -> [in,out]).
+##
+## Usage:
+##   python3 weight_converter.py --model_path <hf_dir_or_repo_id> \
+##       --output_name nntr_olmo2_fp32.bin --dtype float32
+
+import argparse
+import glob
+import json
+import os
+
+import numpy as np
+import torch
+
+
+def load_state_dict(model_path):
+    if os.path.isdir(model_path):
+        from safetensors import safe_open
+
+        files = sorted(glob.glob(os.path.join(model_path, "*.safetensors")))
+        if files:
+            params = {}
+            for fn in files:
+                with safe_open(fn, framework="pt", device="cpu") as f:
+                    for k in f.keys():
+                        params[k] = f.get_tensor(k)
+            return params, model_path
+    from transformers import AutoModelForCausalLM
+
+    model = AutoModelForCausalLM.from_pretrained(
+        model_path, torch_dtype=torch.float32
+    )
+    return model.state_dict(), model_path
+
+
+def to_np(t, dtype):
+    return t.detach().to(torch.float32).cpu().numpy().astype(dtype)
+
+
+def save_olmo2_for_nntrainer(params, n_layers, dtype, f, tie_word_embeddings=False):
+    def get(name):
+        if name in params:
+            return params[name]
+        return params["model." + name]
+
+    def write(name, transpose=False):
+        arr = to_np(get(name), dtype)
+        if transpose:
+            arr = arr.T
+        np.ascontiguousarray(arr).tofile(f)
+
+    # embedding
+    write("embed_tokens.weight")
+
+    for i in range(n_layers):
+        p = f"layers.{i}."
+        write(p + "self_attn.q_proj.weight", True)
+        write(p + "self_attn.q_norm.weight")
+        write(p + "self_attn.k_proj.weight", True)
+        write(p + "self_attn.k_norm.weight")
+        write(p + "self_attn.v_proj.weight", True)
+        write(p + "self_attn.o_proj.weight", True)
+        write(p + "post_attention_layernorm.weight")
+        write(p + "mlp.up_proj.weight", True)
+        write(p + "mlp.gate_proj.weight", True)
+        write(p + "mlp.down_proj.weight", True)
+        write(p + "post_feedforward_layernorm.weight")
+
+    # final norm
+    write("norm.weight")
+
+    # lm head
+    if not tie_word_embeddings:
+        if "lm_head.weight" in params:
+            arr = to_np(params["lm_head.weight"], dtype).T
+        else:
+            arr = to_np(get("embed_tokens.weight"), dtype).T
+        np.ascontiguousarray(arr).tofile(f)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description="Convert OLMo-2 weights for nntrainer")
+    parser.add_argument("--model_path", type=str, default="allenai/OLMo-2-0425-1B")
+    parser.add_argument("--output_name", type=str, default="./nntr_olmo2_fp32.bin")
+    parser.add_argument("--dtype", type=str, default="float32",
+                        choices=["float32", "float16"])
+    args = parser.parse_args()
+
+    params, path = load_state_dict(args.model_path)
+
+    n_layers = 0
+    tie = False
+    cfg_path = os.path.join(path, "config.json") if os.path.isdir(path) else None
+    if cfg_path and os.path.exists(cfg_path):
+        with open(cfg_path) as cf:
+            cfg = json.load(cf)
+        n_layers = cfg["num_hidden_layers"]
+        tie = cfg.get("tie_word_embeddings", False)
+    else:
+        n_layers = 1 + max(
+            int(k.split("layers.")[1].split(".")[0])
+            for k in params
+            if "layers." in k
+        )
+
+    with open(args.output_name, "wb") as f:
+        save_olmo2_for_nntrainer(params, n_layers, args.dtype, f, tie)
+    print(f"saved {args.output_name}")
+<<<END FILE>>>

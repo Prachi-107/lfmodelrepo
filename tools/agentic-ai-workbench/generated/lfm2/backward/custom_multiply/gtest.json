@@ -1,0 +1,72 @@
+{
+  "tests": 5,
+  "failures": 0,
+  "disabled": 0,
+  "errors": 0,
+  "timestamp": "2026-12-07T06:19:35Z",
+  "time": "0.007s",
+  "name": "AllTests",
+  "testsuites": [
+    {
+      "name": "WorkbenchGradcheck",
+      "tests": 5,
+      "failures": 0,
+      "disabled": 0,
+      "errors": 0,
+      "timestamp": "2026-12-07T06:19:35Z",
+      "time": "0.007s",
+      "testsuite": [
+        {
+          "name": "Setup",
+          "file": "\/work\/src\/tools\/agentic-ai-workbench\/generated\/lfm2\/backward\/custom_multiply\/src\/wb_gradcheck_custom_multiply_train.cpp",
+          "line": 233,
+          "status": "RUN",
+          "result": "COMPLETED",
+          "timestamp": "2026-12-07T06:19:35Z",
+          "time": "0s",
+          "classname": "WorkbenchGradcheck"
+        },
+        {
+          "name": "TrainingForwardMatchesInference",
+          "file": "\/work\/src\/tools\/agentic-ai-workbench\/generated\/lfm2\/backward\/custom_multiply\/src\/wb_gradcheck_custom_multiply_train.cpp",
+          "line": 257,
+          "status": "RUN",
+          "result": "COMPLETED",
+          "timestamp": "2026-12-07T06:19:35Z",
+          "time": "0s",
+          "classname": "WorkbenchGradcheck"
+        },
+        {
+          "name": "InputGradientMatchesFiniteDifference",
+          "file": "\/work\/src\/tools\/agentic-ai-workbench\/generated\/lfm2\/backward\/custom_multiply\/src\/wb_gradcheck_custom_multiply_train.cpp",
+          "line": 279,
+          "status": "RUN",
+          "result": "COMPLETED",
+          "timestamp": "2026-12-07T06:19:35Z",
+          "time": "0.005s",
+          "classname": "WorkbenchGradcheck"
+        },
+        {
+          "name": "WeightGradientMatchesFiniteDifference",
+          "file": "\/work\/src\/tools\/agentic-ai-workbench\/generated\/lfm2\/backward\/custom_multiply\/src\/wb_gradcheck_custom_multiply_train.cpp",
+          "line": 303,
+          "status": "RUN",
+          "result": "SKIPPED",
+          "timestamp": "2026-12-07T06:19:35Z",
+          "time": "0s",
+          "classname": "WorkbenchGradcheck"
+        },
+        {
+          "name": "InputGradientSurvivesBufferReuse",
+          "file": "\/work\/src\/tools\/agentic-ai-workbench\/generated\/lfm2\/backward\/custom_multiply\/src\/wb_gradcheck_custom_multiply_train.cpp",
+          "line": 332,
+          "status": "RUN",
+          "result": "COMPLETED",
+          "timestamp": "2026-12-07T06:19:35Z",
+          "time": "0s",
+          "classname": "WorkbenchGradcheck"
+        }
+      ]
+    }
+  ]
+}

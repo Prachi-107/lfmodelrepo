@@ -1,0 +1,42 @@
+{
+  "tests": 2,
+  "failures": 0,
+  "disabled": 0,
+  "errors": 0,
+  "timestamp": "2026-11-20T05:00:12Z",
+  "time": "0.052s",
+  "name": "AllTests",
+  "testsuites": [
+    {
+      "name": "WorkbenchVerify",
+      "tests": 2,
+      "failures": 0,
+      "disabled": 0,
+      "errors": 0,
+      "timestamp": "2026-11-20T05:00:12Z",
+      "time": "0.051s",
+      "testsuite": [
+        {
+          "name": "FP32MatchesHFReference",
+          "file": "\/work\/src\/tools\/agentic-ai-workbench\/generated\/olmo2\/verify\/unittest_olmo2_workbench.cpp",
+          "line": 33,
+          "status": "RUN",
+          "result": "COMPLETED",
+          "timestamp": "2026-11-20T05:00:12Z",
+          "time": "0.028s",
+          "classname": "WorkbenchVerify"
+        },
+        {
+          "name": "Report",
+          "file": "\/work\/src\/tools\/agentic-ai-workbench\/generated\/olmo2\/verify\/unittest_olmo2_workbench.cpp",
+          "line": 63,
+          "status": "RUN",
+          "result": "COMPLETED",
+          "timestamp": "2026-11-20T05:00:12Z",
+          "time": "0.023s",
+          "classname": "WorkbenchVerify"
+        }
+      ]
+    }
+  ]
+}
