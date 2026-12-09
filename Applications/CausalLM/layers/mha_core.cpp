@@ -4478,6 +4478,16 @@ static inline float32x4_t vjepa_expq_f32(float32x4_t x) {
 #include <immintrin.h>
 #endif
 
+// The x86 kernels below use AVX2, F16C and FMA, so they need a build for those
+// CPUs. The x86-simd=none build (no __AVX2__) takes the plain C++ versions.
+#if (defined(__x86_64__) || defined(__i386__) || defined(_M_X64) ||            \
+     defined(_M_IX86)) &&                                                      \
+  defined(__AVX2__)
+#define MHA_X86_AVX2 1
+#else
+#define MHA_X86_AVX2 0
+#endif
+
 // Bulk convert N FP16-bits (uint16_t) values to FP32. Uses AVX2+F16C on x86
 // (_mm256_cvtph_ps, available on Ivy Bridge+) and NEON fp16<->fp32 instructions
 // on ARMv8.2+. Falls back to scalar nntrainer::compute_fp16_to_fp32. Treats the
@@ -4485,8 +4495,7 @@ static inline float32x4_t vjepa_expq_f32(float32x4_t x) {
 // is stored regardless of ENABLE_FP16 build flag.
 static inline void
 mha_convert_fp16bits_to_fp32(unsigned int N, const uint16_t *src, float *dst) {
-#if defined(__x86_64__) || defined(__i386__) || defined(_M_X64) ||             \
-  defined(_M_IX86)
+#if MHA_X86_AVX2
   unsigned int i = 0;
   for (; i + 16 <= N; i += 16) {
     __m256 a = _mm256_cvtph_ps(_mm_loadu_si128((const __m128i *)(src + i)));
@@ -4515,8 +4524,7 @@ mha_convert_fp16bits_to_fp32(unsigned int N, const uint16_t *src, float *dst) {
 #endif
 }
 
-#if defined(__x86_64__) || defined(__i386__) || defined(_M_X64) ||             \
-  defined(_M_IX86)
+#if MHA_X86_AVX2
 
 // Fused FP32 x FP16-bits -> FP32 GEMM for x86 (AVX2 + F16C). Equivalent of ARM
 // shgemm but reads FP16-bits (uint16_t) directly without materializing an FP32
@@ -4636,7 +4644,49 @@ static inline void mha_hsgemm_avx2(unsigned int M, unsigned int N,
   }
 }
 
-#endif // __x86_64__ || __i386__
+#elif defined(__x86_64__) || defined(__i386__) || defined(_M_X64) ||           \
+  defined(_M_IX86)
+
+// The same GEMM as above in plain C++, for x86 builds without AVX2
+// (x86-simd=none): B is widened to FP32 once, then multiplied.
+static inline void mha_hsgemm_avx2(unsigned int M, unsigned int N,
+                                   unsigned int K, float alpha, const float *A,
+                                   unsigned int lda, const uint16_t *B,
+                                   unsigned int ldb, bool TransB, float *C,
+                                   unsigned int ldc) {
+  const unsigned int b_rows = TransB ? N : K;
+  const unsigned int b_cols = TransB ? K : N;
+  std::vector<float> Bf((size_t)b_rows * b_cols);
+  for (unsigned int r = 0; r < b_rows; ++r)
+    mha_convert_fp16bits_to_fp32(b_cols, B + (size_t)r * ldb,
+                                 Bf.data() + (size_t)r * b_cols);
+
+  for (unsigned int m = 0; m < M; ++m) {
+    const float *a_row = A + (size_t)m * lda;
+    float *c_row = C + (size_t)m * ldc;
+    if (TransB) {
+      for (unsigned int n = 0; n < N; ++n) {
+        const float *b_row = Bf.data() + (size_t)n * K;
+        float sum = 0.0f;
+        for (unsigned int k = 0; k < K; ++k)
+          sum += a_row[k] * b_row[k];
+        c_row[n] = alpha * sum;
+      }
+    } else {
+      std::fill(c_row, c_row + N, 0.0f);
+      for (unsigned int k = 0; k < K; ++k) {
+        const float a = a_row[k];
+        const float *b_row = Bf.data() + (size_t)k * N;
+        for (unsigned int n = 0; n < N; ++n)
+          c_row[n] += a * b_row[n];
+      }
+      for (unsigned int n = 0; n < N; ++n)
+        c_row[n] *= alpha;
+    }
+  }
+}
+
+#endif // MHA_X86_AVX2
 
 #if !defined(__x86_64__) && !defined(__i386__) && defined(__ARM_NEON)
 } // namespace causallm

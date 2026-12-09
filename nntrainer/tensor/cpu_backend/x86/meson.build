@@ -4,8 +4,14 @@ simd_interface_x86_headers = [
 ]
 simd_interface_x86_sources = [
   'x86_compute_backend.cpp',
-  'avx2_impl.cpp',
 ]
+# x86-simd=none (x86_generic, root meson.build): the same nntrainer::avx2 API
+# in plain C++, so nothing in the build needs AVX.
+if x86_generic
+  simd_interface_x86_sources += 'avx2_impl_generic.cpp'
+else
+  simd_interface_x86_sources += 'avx2_impl.cpp'
+endif
 
 # Note : if we need avx512 support in the future, remove avx2_impl.cpp from the default list
 if get_option('enable-fp16')

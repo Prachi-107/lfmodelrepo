@@ -57,6 +57,11 @@ option('hgemm-experimental-kernel', type: 'boolean', value: false)
 # x86 (GCC/Clang): also build the Q4_0 int8 kernels with -mavxvnni and use
 # them when the CPU reports AVX-VNNI. auto = when the compiler supports it.
 option('enable-avxvnni', type: 'feature', value: 'auto')
+# x86: the SIMD level the whole build is compiled for. avx2 = -mavx2 -mfma
+# -mf16c (/arch:AVX2 with MSVC) and the AVX2 kernels. none = no AVX flags and
+# plain C++ kernels (OpenBLAS still picks its own kernels at run time), for CPUs
+# without AVX2/FMA/F16C such as Celeron/Pentium Silver N4020, N4500 or N5100.
+option('x86-simd', type: 'combo', choices: ['avx2', 'none'], value: 'avx2')
 
 # test related option
 option('reduce-tolerance', type: 'boolean', value: true)

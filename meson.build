@@ -133,11 +133,24 @@ if get_option('platform') == 'windows'
 endif
 
 enable_avxvnni_dispatch = false
+# x86-simd=none: no AVX flags anywhere; x86/avx2_impl_generic.cpp stands in
+# for the AVX2 kernels (read by nntrainer/tensor/cpu_backend/x86/meson.build).
+x86_generic = false
 if arm_target != ''
   message('Build for ARM architecture')
   if arm_target == 'armv7'
     extra_defines += '-DARMV7=1'
   endif
+elif (arch == 'x86' or arch == 'x86_64') and get_option('x86-simd') == 'none'
+  message('Build for X86 architecture without AVX (x86-simd=none)')
+  if get_option('enable-fp16')
+    error('x86-simd=none does not support enable-fp16 yet (its x86 kernels use F16C).')
+  endif
+  if get_option('enable-avxvnni').enabled()
+    error('enable-avxvnni=enabled needs x86-simd=avx2')
+  endif
+  x86_generic = true
+  extra_defines += '-DNNTR_X86_GENERIC=1'
 elif arch == 'x86' or arch == 'x86_64'
   message('Build for X86 architecture')
   if cxx_compiler_id == 'msvc'

@@ -18,6 +18,9 @@ if arm_target == 'aarch64'
 elif arm_target == 'armv7'
   # @todo check neon_impl for armv7
   ggml_impl_interface_sources += 'nntr_ggml_impl_fallback.cpp'
+elif x86_generic
+  # x86-simd=none: no AVX in the build
+  ggml_impl_interface_sources += 'nntr_ggml_impl_fallback.cpp'
 elif arch == 'x86_64' or arch == 'x86'
   # AVX/AVX2/AVX512 implementation for x86_64
   ggml_impl_interface_sources += 'nntr_ggml_impl_avx.cpp'
