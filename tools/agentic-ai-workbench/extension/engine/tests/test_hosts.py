@@ -287,7 +287,8 @@ def test_the_container_is_created_started_or_recreated():
         assert [c for c in fake.calls if c[0] == "rm"] and fake.container_image == dh.image_tag()
 
     fake = _FakeDocker(image=False)
-    with _docker(fake), _patched(dh, build_image=lambda log=None: (False, "no space left")):
+    no_space = lambda log=None, device="cpu": (False, "no space left")  # noqa: E731
+    with _docker(fake), _patched(dh, build_image=no_space):
         passed, why = dh.DockerHost(root)._ensure_container()
     assert not passed and "did not build" in why and "no space left" in why
 
@@ -310,7 +311,8 @@ def test_exec_passes_the_workdir_env_and_proxy_names_only():
     assert call[:3] == ["exec", "-w", "/work/src/x"] and ["-e", "K=v"] == call[3:5]
     assert "HTTPS_PROXY" in call and not any("pw@" in a for a in call)
     assert call[-1] == "echo 'a b'"
-    with _docker(_FakeDocker(image=True)), _patched(dh, build_image=lambda log=None: (False, "x")):
+    with (_docker(_FakeDocker(image=True)),
+          _patched(dh, build_image=lambda log=None, device="cpu": (False, "x"))):
         assert dh.DockerHost(root).exec("true")[0] == 125
 
 

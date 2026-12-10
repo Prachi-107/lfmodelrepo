@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (C) 2026 Samsung Electronics Co., Ltd. All Rights Reserved.
 
+# pylint: disable=too-many-lines  # one module per Docker host: splitting it scatters its state
+
 ##
 # @file docker_host.py
 # @brief Docker build host: builds nntrainer and generated models in an Ubuntu container.
@@ -31,6 +33,12 @@ upstream's Ubuntu CI) instead of natively.
     platform   WORKBENCH_DOCKER_PLATFORM (e.g. linux/arm64) builds and runs for
                another CPU type than Docker's own, under emulation (slow); the
                image, container and volume then get their own names.
+    device     a GPU (knowledge/device_target.py: gpu-cuda, gpu-opencl) has its
+               own build image (the CPU one plus e.g. the CUDA libraries,
+               engine/docker/Dockerfile.cuda), its own build container (made
+               with the GPU handed in: --gpus all) and its own build folders
+               (/work/src/build-wb-cuda, ...), in the same volume: the copy of
+               the checkout and the staged model weights are shared.
 
 knowledge/verify.py and knowledge/run_model.py run their compile/link/run
 steps here through verify.DockerExecutor.
@@ -53,6 +61,7 @@ from pathlib import Path, PurePosixPath
 from typing import Callable, Dict, Iterable, List, Optional, Sequence, Tuple, Union
 
 from . import cpu_target
+from . import device_target
 
 DOCKERFILE = Path(__file__).resolve().parent.parent / "docker" / "Dockerfile.build"
 IMAGE_REPO = "nntr-workbench-build"
@@ -66,6 +75,7 @@ CSRC = WORK / "src"                            # the copy of the checkout
 VARIANTS = {"": ("build-wb", "build"), "prof": ("build-wb-prof", "build-prof")}
 PROFILE_OPTIONS = ["-Denable-profile=true"]
 CPU_MARKER = ".workbench_cpu"  # in a build: the CPU target and options it was configured with
+ANDROID_APP_BUILD = PurePosixPath("builddir_app/cpu")  # upstream build_android.sh's CausalLM build
 # 64-bit ARM: the checkout's Applications/CausalLM/lib/libtokenizers_c.a is an
 # x86-64 prebuilt, so setup() builds the in-tree crate (tokenizers_c_win) with
 # upstream's script into the volume once, and meson links that archive.
@@ -286,9 +296,14 @@ def platform_suffix() -> str:
     return "-" + re.sub(r"[^a-z0-9]+", "-", plat.split("/", 1)[-1].lower()) if plat else ""
 
 
-def image_tag() -> str:
-    """The build image's tag (it changes with the Dockerfile)."""
-    return f"{IMAGE_REPO}:{_sha8(DOCKERFILE.read_bytes())}{platform_suffix()}"
+def image_tag(device: str = "cpu") -> str:
+    """The build image's tag (it changes with the Dockerfile); a device with a
+    Dockerfile of its own (CUDA) has its own, changing with both files."""
+    extra = device_target.dockerfile(device, DOCKERFILE.parent)
+    if extra is None:
+        return f"{IMAGE_REPO}:{_sha8(DOCKERFILE.read_bytes())}{platform_suffix()}"
+    digest = _sha8(DOCKERFILE.read_bytes() + b"\0" + extra.read_bytes())
+    return f"{IMAGE_REPO}:{digest}{device_target.suffix(device)}{platform_suffix()}"
 
 
 def base_image() -> str:
@@ -351,16 +366,29 @@ def stream(args: Sequence[str], timeout: int, log: Optional[Log] = None, cwd: Op
     return proc.returncode, "\n".join(lines)
 
 
-def build_image(log: Optional[Log] = None, timeout: int = 3600) -> Tuple[bool, str]:
-    """Build the build image unless it exists; returns (ok, tag or error)."""
-    tag = image_tag()
+def build_image(log: Optional[Log] = None, timeout: int = 3600,
+                device: str = "cpu") -> Tuple[bool, str]:
+    """Build the build image unless it exists; returns (ok, tag or error). A
+    device with a Dockerfile of its own is built on top of the CPU image."""
+    tag = image_tag(device)
     if image_exists(tag):
         return True, tag
-    if log:
+    extra = device_target.dockerfile(device, DOCKERFILE.parent)
+    base_args: List[str] = []
+    dockerfile = DOCKERFILE
+    if extra is not None:
+        passed, base = build_image(log, timeout)
+        if not passed:
+            return False, base
+        base_args, dockerfile = ["--build-arg", f"BASE={base}"], extra
+        if log:
+            log(f"Building the Docker build image {tag} for the {device_target.label(device)}"
+                " (the CPU image plus its libraries; first time only) ...")
+    elif log:
         log(f"Building the Docker build image {tag} (Ubuntu 24.04 + gcc-13, first time only) ...")
     proxy_args = [a for k in proxy_env() for a in ("--build-arg", k)]  # names only: values in env
-    code, out = stream(["build", "--progress=plain", *platform_args(), *proxy_args, "-t", tag,
-                        "-f", str(DOCKERFILE), str(DOCKERFILE.parent)], timeout, log,
+    code, out = stream(["build", "--progress=plain", *platform_args(), *proxy_args, *base_args,
+                        "-t", tag, "-f", str(dockerfile), str(DOCKERFILE.parent)], timeout, log,
                        env=docker_env())
     return code == 0, tag if code == 0 else out[-4000:]
 
@@ -414,20 +442,32 @@ class DockerHost:
     """The build container of one checkout. `variant` picks one of its builds
     (VARIANTS): "" the normal one, "prof" a second build of the same copy with
     nntrainer's own profiler compiled in (per-layer timing for Run). Both
-    live in the same container and volume."""
+    live in the same container and volume. `device` (device_target): a GPU
+    has its own container (with the GPU handed in) and build folders, in the
+    same volume."""
 
-    def __init__(self, root: os.PathLike, variant: str = ""):
+    def __init__(self, root: os.PathLike, variant: str = "", device: str = "cpu"):
         if variant not in VARIANTS:
             raise DockerError(f"unknown build variant {variant!r}")
+        device = device_target.normalize(device)
+        if device_target.on_phone(device) and variant:
+            raise DockerError("the Android build has no profiling variant")
         self.root = Path(root).resolve()
         self.wb_dir = self.root / Path(*WB_REL.parts)
         key = _sha8(os.path.normcase(str(self.root)).encode("utf-8"))
-        self.name = f"nntr-wb-build-{key}{platform_suffix()}"
+        dsuf = device_target.suffix(device)
+        self.device = device
+        # A device's container has its own mounts (the kernel cache): its own layout.
+        self.layout = LAYOUT if device == "cpu" else f"{LAYOUT}{dsuf}-1"
+        self.name = f"nntr-wb-build-{key}{dsuf}{platform_suffix()}"
         self.volume = f"nntr-wb-{key}{platform_suffix()}"
         self.variant = variant
-        self.cbuild = CSRC / VARIANTS[variant][0]
+        self.cbuild = CSRC / (VARIANTS[variant][0] + dsuf)
+        if device_target.on_phone(device):
+            # Upstream's build_android.sh builds CausalLM here (its NATIVE_BUILD).
+            self.cbuild = CSRC / ANDROID_APP_BUILD
         # Host-side files of this build; an emulated platform's apart (…-arm64).
-        self.mirror_rel = Path("docker") / (VARIANTS[variant][1] + platform_suffix())
+        self.mirror_rel = Path("docker") / (VARIANTS[variant][1] + dsuf + platform_suffix())
         self.manifest_file = self.wb_dir / "docker" / f"src_manifest{platform_suffix()}.json"
         self._ready = False
 
@@ -503,11 +543,11 @@ class DockerHost:
         return passed, detail
 
     def _ensure_container(self, log: Optional[Log] = None) -> Tuple[bool, str]:
-        passed, tag = build_image(log)
+        passed, tag = build_image(log, device=self.device)
         if not passed:
             return False, "the Docker build image did not build:\n" + tag
         status, image, layout = self._state()
-        if status and (image != tag or layout != LAYOUT):
+        if status and (image != tag or layout != self.layout):
             run_docker(["rm", "-f", self.name])
             status = None
         if status == "running":
@@ -517,8 +557,9 @@ class DockerHost:
             return code == 0, self.name if code == 0 else out
         self.wb_dir.mkdir(parents=True, exist_ok=True)
         code, out = run_docker(["run", "-d", *platform_args(), "--name", self.name,
+                             *device_target.docker_args(self.device, self.volume),
                              "--label", "nntr-workbench=build",
-                             "--label", f"nntr-workbench-layout={LAYOUT}",
+                             "--label", f"nntr-workbench-layout={self.layout}",
                              "--mount", f"type=volume,source={self.volume},target={WORK}",
                              "--mount", f"type=bind,source={self.wb_dir},target={CWB}",
                              "-w", str(CSRC), tag, "sleep", "infinity"], timeout=120)
@@ -533,7 +574,10 @@ class DockerHost:
         if not passed:
             return 125, detail
         args = ["exec", "-w", workdir or str(CSRC)]
-        for k, val in (env or {}).items():
+        # The device's environment (NNTR_ENGINE=cuda ...) for every program run
+        # here (a phone's programs do not run here); what the caller passes wins.
+        device_env = device_target.run_env(self.device) if device_target.on_pc(self.device) else {}
+        for k, val in dict(device_env, **(env or {})).items():
             args += ["-e", f"{k}={val}"]
         for k in proxy_env():  # names only: the values come from docker_env()
             args += ["-e", k]
@@ -690,17 +734,19 @@ def detect_cpu(root: os.PathLike, docker: DockerFn) -> Optional[dict]:
 
 
 # ------------------------------------------------------------------ setup
-def meson_setup_command(variant: str = "", cpu_options: Sequence[str] = ()) -> List[str]:
+def meson_setup_command(variant: str = "", cpu_options: Sequence[str] = (),
+                        device: str = "cpu") -> List[str]:
     """The meson setup command for a build variant (cpu_options: what the CPU
-    needs, cpu_target.meson_options)."""
+    needs, cpu_target.meson_options, and the device's, device_target.meson_options)."""
     extra = PROFILE_OPTIONS if variant == "prof" else []
     return ["meson", "setup", *MESON_OPTIONS, *extra, *cpu_options,
-            str(CSRC / VARIANTS[variant][0])]
+            str(CSRC / (VARIANTS[variant][0] + device_target.suffix(device)))]
 
 
 def build_cpu(host: "DockerHost") -> Tuple[Optional[str], List[str]]:
-    """(target, meson options) for the CPU the build container runs on;
-    (None, []) when it could not be read."""
+    """(target, meson options) for the CPU the build container runs on and the
+    host's device (a GPU adds -Denable-cuda=true ...); (None, []) when the CPU
+    could not be read."""
     code, out = host.exec(cpu_target.CPUINFO_SCRIPT, timeout=60)
     if code != 0 or not out.strip():
         return None, []
@@ -708,6 +754,8 @@ def build_cpu(host: "DockerHost") -> Tuple[Optional[str], List[str]]:
     options = cpu_target.meson_options(target, host.root)
     if target == "arm64":
         options.append(f"-Dcausallm-tokenizer-lib={TOKENIZER_LIB}")
+    if target != "arm64" or not device_target.meson_options(host.device):
+        options += device_target.meson_options(host.device)
     return target, options
 
 
@@ -759,15 +807,21 @@ def match_cpu(host: "DockerHost", folder: PurePosixPath, target: Optional[str],
     return True, ""
 
 
-# pylint: disable-next=too-many-return-statements
-def setup(root: os.PathLike, log: Log = print, variant: str = "") -> dict:
+# pylint: disable-next=too-many-return-statements,too-many-locals,too-many-branches
+def setup(root: os.PathLike, log: Log = print, variant: str = "", device: str = "cpu") -> dict:
     """Image + container + the copy of the checkout + meson setup (the
     libraries are then built by verify.ensure_libraries). variant "prof":
-    the second, profiler-enabled build in the same volume."""
+    the second, profiler-enabled build in the same volume. device: a GPU's
+    own build (device_target), in its own container and folders; a phone's
+    is upstream's Android build (knowledge/android_host.py)."""
+    if device_target.on_phone(device_target.normalize(device)):
+        # android_host builds on this module, so it is imported here.
+        from . import android_host  # pylint: disable=import-outside-toplevel
+        return android_host.setup(Path(root), log)
     passed, detail = daemon_status()
     if not passed:
         return {"ok": False, "status": "no_docker", "missing": [detail]}
-    host = DockerHost(root, variant)
+    host = DockerHost(root, variant, device)
     ini = host.root / "subprojects" / "iniparser"
     if not ini.is_dir() or not any(ini.iterdir()):
         return {
@@ -785,6 +839,10 @@ def setup(root: os.PathLike, log: Log = print, variant: str = "") -> dict:
     if not passed:
         return {"ok": False, "status": "setup_failed", "log": detail}
     target, options = build_cpu(host)
+    if host.device == "gpu-cuda" and target != "x86-avx2":
+        return {"ok": False, "status": "setup_failed",
+                "log": f"the NVIDIA GPU (CUDA) build is for x86-64 PCs with AVX2; this one is"
+                       f" {cpu_target.target_label(target or 'unknown')}"}
     if target == "arm64":
         passed, detail = ensure_tokenizer(host, log)
         if not passed:
@@ -792,7 +850,7 @@ def setup(root: os.PathLike, log: Log = print, variant: str = "") -> dict:
                     "log": detail}
     code, out = host.exec(f"test -f {host.cbuild}/build.ninja", timeout=60)
     if code != 0:
-        cmd = meson_setup_command(variant, options)
+        cmd = meson_setup_command(variant, options, host.device)
         log("Configuring in Docker: " + " ".join(cmd[1:]))
         code, out = host.exec(cmd, workdir=str(CSRC), timeout=3600, log=log)
         if code != 0:
@@ -807,7 +865,7 @@ def setup(root: os.PathLike, log: Log = print, variant: str = "") -> dict:
     # This build and the other variant's, if it exists (a new CPU after the
     # volume moved, or a checkout that gained -Dx86-simd).
     for folder, _mirror in VARIANTS.values():
-        cbuild = CSRC / folder
+        cbuild = CSRC / (folder + device_target.suffix(host.device))
         if cbuild != host.cbuild and host.exec(f"test -f {cbuild}/build.ninja", timeout=60)[0]:
             continue
         passed, detail = match_cpu(host, cbuild, target, options, log)
@@ -821,6 +879,7 @@ def setup(root: os.PathLike, log: Log = print, variant: str = "") -> dict:
         "build_dir": str(host.build_dir),
         "container": host.name,
         "cpu_target": target,
+        "device": host.device,
     }
 
 
@@ -877,7 +936,7 @@ def usage(
             "total": 0,
             "old_total": 0,
         }
-    current = image_tag()
+    currents = {image_tag(d) for d in device_target.PC_DEVICES}
     items: List[dict] = []
     runs: Dict[str, List[dict]] = {}
     for image in data.get("Images") or []:
@@ -889,8 +948,10 @@ def usage(
                 "size": parse_size(image.get("UniqueSize") or image.get("Size")), "old": False,
                 "created": image.get("CreatedAt", "")}
         if repo == IMAGE_REPO:
-            item["old"] = name != current and \
-                tag.partition("-")[2] == current.partition(":")[2].partition("-")[2]
+            # Old: an earlier Dockerfile's image of the same kind (the same
+            # suffix: the PC's own, -cuda, -arm64 ...), never another kind's.
+            item["old"] = name not in currents and any(
+                tag.partition("-")[2] == c.partition(":")[2].partition("-")[2] for c in currents)
         else:
             runs.setdefault(tag.rsplit("-", 1)[0], []).append(item)
         items.append(item)
@@ -899,22 +960,24 @@ def usage(
         for i in group[1:]:
             i["old"] = True
     for volume in data.get("Volumes") or []:
-        if volume.get("Name") == host.volume:
+        if volume.get("Name") in (host.volume, host.volume + "-kernels"):  # + the GPU kernel cache
             items.append(
                 {
                     "kind": "volume",
-                    "name": host.volume,
+                    "name": volume.get("Name"),
                     "size": parse_size(volume.get("Size")),
                     "old": False,
                     "created": "",
                 }
             )
+    names = {DockerHost(root, device=d).name for d in device_target.PC_DEVICES}
     for container in data.get("Containers") or []:
-        if host.name in str(container.get("Names") or "").split(","):
+        found = names.intersection(str(container.get("Names") or "").split(","))
+        if found:
             items.append(
                 {
                     "kind": "container",
-                    "name": host.name,
+                    "name": found.pop(),
                     "size": parse_size(container.get("Size")),
                     "old": False,
                     "created": container.get("CreatedAt", ""),
@@ -966,7 +1029,9 @@ def cleanup(
     if scope == "all" and not any(f["kind"] == "volume" for f in failed):
         # The host-side mirrors tell "auto" that a Docker build is set up; they go with the volume.
         for _cdir, mdir in VARIANTS.values():
-            shutil.rmtree(host.wb_dir / "docker" / (mdir + platform_suffix()), ignore_errors=True)
+            for dev in device_target.PC_DEVICES:
+                shutil.rmtree(host.wb_dir / "docker" / (mdir + device_target.suffix(dev)
+                                                        + platform_suffix()), ignore_errors=True)
         shutil.rmtree(host.wb_dir / selftest_rel(), ignore_errors=True)
         try:
             host.manifest_file.unlink()

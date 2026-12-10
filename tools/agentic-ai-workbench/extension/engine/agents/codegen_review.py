@@ -19,11 +19,14 @@ button in the Review tab:
   recheck          # after editing the files
   compile          # once nothing waits for review
   fixcompile       # send the compiler errors to Claude
-  verify           # build + run vs a tiny Hugging Face fixture
+  verify [--device D]  # build + run vs a tiny Hugging Face fixture; --device gpu-cuda:
+                   # the same check on that device's build (kept apart from the CPU's)
   fixverify        # send a failed verification to Claude
   run [--prompt P] [--tokens N] [--repeat R] [--cpus C] [--memory M] [--adapter A]
+      [--device D]
                    # build in Docker, load on this PC, run with the real weights, profile;
-                   # --adapter: with a trained LoRA adapter (kept next to the base answer)
+                   # --adapter: with a trained LoRA adapter (kept next to the base answer);
+                   # --device: cpu (default) or gpu-cuda (knowledge/device_target.py)
   fetchweights     # download the model's weights for `run`
   trainready       # can the model be fine-tuned with LoRA on this checkout?
                    # (also checked after `verify` passes)
@@ -64,6 +67,7 @@ import sys
 
 from knowledge import backward_writer as bw
 from knowledge import codegen as cg
+from knowledge import device_target as dt
 from knowledge import export_training as et
 from knowledge import make_trainable as mt
 from knowledge import preflight
@@ -120,6 +124,8 @@ def main(argv=None) -> int:
     parser.add_argument("--cpus", default=os.environ.get("WORKBENCH_RUN_CPUS") or "")
     parser.add_argument("--memory", default=os.environ.get("WORKBENCH_RUN_MEMORY") or "")
     parser.add_argument("--target", default="pc")
+    parser.add_argument("--device", default=os.environ.get("WORKBENCH_DEVICE") or "cpu",
+                        help="verify / run: the compute device (cpu, gpu-cuda, gpu-opencl)")
     parser.add_argument(
         "--per-layer",
         action="store_true",
@@ -172,13 +178,22 @@ def main(argv=None) -> int:
                 log=bus.log,
             )
         elif args.action == "verify":
-            docker_ready(verify.select_executor().kind, "verify")
-            bus.log("Verify: building the generated model and comparing it with Hugging Face...")
-            review = verify.verify_generated(args.review, bank, log=bus.log)
-            report_verify(review.get("verify") or {})
-            if (review.get("verify") or {}).get("status") == "passed":
-                review = cg.check_training(args.review, bank)
-                report_training(review.get("training_readiness") or {})
+            device = dt.normalize(args.device)
+            if device != "cpu":
+                docker_ready("docker", "verify")
+                bus.log(f"Verify on the {dt.label(device)}: building the generated model for it"
+                        " and comparing it with Hugging Face...")
+                review = verify.verify_generated(args.review, bank, log=bus.log, device=device)
+                report_verify((review.get("verify_devices") or {}).get(device) or {})
+            else:
+                docker_ready(verify.select_executor().kind, "verify")
+                bus.log("Verify: building the generated model and comparing it with Hugging"
+                        " Face...")
+                review = verify.verify_generated(args.review, bank, log=bus.log)
+                report_verify(review.get("verify") or {})
+                if (review.get("verify") or {}).get("status") == "passed":
+                    review = cg.check_training(args.review, bank)
+                    report_training(review.get("training_readiness") or {})
         elif args.action == "trainready":
             review = cg.check_training(args.review, bank)
             report_training(review.get("training_readiness") or {})
@@ -296,6 +311,7 @@ def _run_action(args) -> int:
             log=bus.log,
             per_layer=args.per_layer,
             adapter=args.adapter or None,
+            device=args.device,
         )
     except (rm.RunError, cg.CodegenError, OSError, ValueError) as exc:
         msg = str(exc)

@@ -1,0 +1,40 @@
+# NVIDIA GPU (CUDA) build environment for the Agentic AI Workbench
+# (knowledge/device_target.py, device "gpu-cuda"). x86-64 only.
+#
+# It is the CPU build image (Dockerfile.build, passed in as BASE) plus the
+# parts of the CUDA toolkit nntrainer's -Denable-cuda=true build links
+# (meson.build: cudart, nvrtc, cuBLAS / cuBLASLt and the driver API stub).
+# nntrainer compiles its CUDA kernels at run time with NVRTC, so there is no
+# nvcc here. The static libraries are deleted in the same step (about 1.5 GB
+# nobody links). The GPU driver itself is not in the image: Docker's NVIDIA
+# runtime (`docker run --gpus all`) brings the host's libcuda in.
+#
+# The image tag is the hash of Dockerfile.build and this file, so changing
+# either rebuilds it once. Proxy settings arrive as the predefined build args
+# HTTP_PROXY / HTTPS_PROXY / NO_PROXY, as for the CPU image.
+# The workbench always passes BASE (docker_host.build_image); the default only
+# keeps `docker build` from warning about an empty one.
+ARG BASE=ubuntu:24.04
+FROM ${BASE}
+
+ARG CUDA_SERIES=12-8
+ARG CUDA_DIR=cuda-12.8
+
+RUN set -e; \
+    curl -fsSL -o /tmp/cuda-keyring.deb \
+        https://developer.download.nvidia.com/compute/cuda/repos/ubuntu2404/x86_64/cuda-keyring_1.1-1_all.deb; \
+    dpkg -i /tmp/cuda-keyring.deb; rm -f /tmp/cuda-keyring.deb; \
+    apt-get update; \
+    apt-get install -y --no-install-recommends \
+        cuda-cudart-dev-${CUDA_SERIES} cuda-crt-${CUDA_SERIES} cuda-nvrtc-dev-${CUDA_SERIES} \
+        libcublas-dev-${CUDA_SERIES} cuda-driver-dev-${CUDA_SERIES}; \
+    find /usr/local/${CUDA_DIR} -name '*.a' -delete; \
+    [ -e /usr/local/cuda ] || ln -s /usr/local/${CUDA_DIR} /usr/local/cuda; \
+    [ -e /usr/local/cuda/lib64 ] || ln -s targets/x86_64-linux/lib /usr/local/cuda/lib64; \
+    test -f /usr/local/cuda/include/cuda_runtime.h; test -f /usr/local/cuda/include/nvrtc.h; \
+    test -f /usr/local/cuda/include/cublas_v2.h; test -f /usr/local/cuda/include/cuda.h; \
+    rm -rf /var/lib/apt/lists/*
+
+# The build finds the toolkit here (meson -Dcuda-path=/usr/local/cuda, the
+# default); ldd finds its libraries for the run bundles.
+ENV LD_LIBRARY_PATH=/usr/local/cuda/lib64

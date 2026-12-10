@@ -52,6 +52,7 @@ from pathlib import Path
 from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
 from . import cpu_target
+from . import device_target
 from . import docker_host
 from . import verify  # verify imports this module too; both only use each other at call time
 
@@ -276,6 +277,7 @@ def check_docker(root: Path, docker: DockerFn) -> Tuple[List[Check], dict]:
             ("docker_running", "Docker running"),
             ("docker_cpu", "Docker CPU type"),
             ("cpu", "CPU"),
+            ("gpu", "GPU"),
             ("docker_memory", "Docker memory"),
             ("docker_disk", "Free disk in Docker"),
             ("docker_usage", "Workbench data in Docker"),
@@ -301,6 +303,7 @@ def check_docker(root: Path, docker: DockerFn) -> Tuple[List[Check], dict]:
         for cid, label in (
             ("docker_cpu", "Docker CPU type"),
             ("cpu", "CPU"),
+            ("gpu", "GPU"),
             ("docker_memory", "Docker memory"),
             ("docker_disk", "Free disk in Docker"),
             ("docker_usage", "Workbench data in Docker"),
@@ -313,6 +316,7 @@ def check_docker(root: Path, docker: DockerFn) -> Tuple[List[Check], dict]:
 
     checks.append(_docker_cpu(str(info.get("Architecture") or "")))
     checks.append(check_cpu(root, docker))
+    checks.append(check_gpu(info, docker))
 
     mem, cpus = int(info.get("MemTotal") or 0), int(info.get("NCPU") or 0)
     if not mem:
@@ -395,6 +399,48 @@ def check_cpu(root: Path, docker: DockerFn) -> Check:
         " CPU with dotprod (Snapdragon X, Apple M-series).",
         DOCKER_STEPS,
     )
+
+
+GPU_STEPS = ("verify", "run")
+
+
+def check_gpu(info: dict, docker: DockerFn, device: Optional[str] = None) -> Check:
+    """Whether Docker can hand this PC's GPU to the workbench (device_target):
+    an NVIDIA GPU through Docker's NVIDIA runtime (`nvidia-smi -L` in a
+    throw-away container of the build image; nothing is downloaded for it).
+    A failure blocks Verify / Run only when the Compute setting chose that GPU."""
+    label = "GPU"
+    device = device or device_target.current()
+    wanted = device in ("gpu-cuda", "gpu-opencl")
+    if device == "gpu-opencl":
+        return Check("gpu", label, "warn" if wanted else "skip",
+                     "OpenCL (Intel Xe / Arc): " + (device_target.runnable(device) or "ready"),
+                     "Choose Compute: CPU or NVIDIA GPU (CUDA).")
+    if not device_target.has_nvidia_runtime(info):
+        detail = ("Docker has no NVIDIA runtime, so no GPU is handed to containers: the"
+                  " workbench uses the CPU")
+        fix = ("For an NVIDIA GPU: install the current NVIDIA driver (Windows: Docker Desktop with"
+               " the WSL 2 backend then sees it; Linux: install the NVIDIA Container Toolkit and"
+               " restart Docker). Otherwise set Compute to CPU.")
+        return (Check("gpu", label, "fail", detail, fix, GPU_STEPS) if wanted
+                else Check("gpu", label, "skip", detail, fix))
+    tag = docker_host.image_tag()
+    if docker(["image", "inspect", "--format", "{{.Id}}", tag], 20)[0] != 0:
+        return Check("gpu", label, "skip", "Docker has the NVIDIA runtime; the GPU is checked once"
+                     " the Docker build image exists (Set Up Docker Build)")
+    code, out = docker(["run", "--rm", *device_target.docker_args("gpu-cuda"), tag,
+                        "nvidia-smi", "-L"], 120)
+    gpus = device_target.parse_nvidia_smi(out) if code == 0 else []
+    if not gpus:
+        detail = ("Docker has the NVIDIA runtime but `nvidia-smi` found no GPU in a container: "
+                  + (out.strip().splitlines() or ["no output"])[-1][:200])
+        fix = ("Update the NVIDIA driver and restart Docker Desktop (or the Docker service);"
+               " otherwise set Compute to CPU.")
+        return (Check("gpu", label, "fail", detail, fix, GPU_STEPS) if wanted
+                else Check("gpu", label, "warn", detail, fix))
+    return Check("gpu", label, "pass",
+                 f"{', '.join(gpus)}: Verify and Run can use it (Compute: NVIDIA GPU (CUDA)"
+                 + ("; chosen now)" if wanted else "; the CPU is chosen now)"))
 
 
 def _docker_cpu(arch: str) -> Check:

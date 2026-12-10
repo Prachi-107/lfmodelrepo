@@ -253,7 +253,7 @@ def test_the_profiled_run_comes_after_the_measured_runs_and_retries_a_cold_one()
     with (
         _patched(
             rm,
-            profile_executor=lambda r, log: Ex(),
+            profile_executor=lambda r, log, device="cpu": Ex(),
             bundle=lambda review, ex, log, t: (Path("d"), "abc"),
             load_image=lambda review, deploy, digest, log: "nntr-workbench-run:m-prof-abc",
             stage_model=lambda ex, rd, slug, log: "/work/models/m",
@@ -279,7 +279,7 @@ def test_the_profiled_run_comes_after_the_measured_runs_and_retries_a_cold_one()
     with (
         _patched(
             rm,
-            profile_executor=lambda r, log: Ex(),
+            profile_executor=lambda r, log, device="cpu": Ex(),
             bundle=lambda review, ex, log, t: (Path("d"), "abc"),
             load_image=lambda review, deploy, digest, log: "t",
             stage_model=lambda ex, rd, slug, log: "/m",

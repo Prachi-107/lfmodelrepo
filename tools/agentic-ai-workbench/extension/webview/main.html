@@ -1444,8 +1444,10 @@ function compileSectionHtml(review) {
 }
 
 // ---- Build, run & profile on a device (Docker on this PC; phone later) ----
-const runPrefs = { target: "pc", prompt: "What is the capital of France?", tokens: 64, repeat: 3, cpus: "", memory: "",
-                   perLayer: true };
+const runPrefs = { target: "pc", device: "cpu", prompt: "What is the capital of France?", tokens: 64, repeat: 3, cpus: "",
+                   memory: "", perLayer: true };
+// Compute devices of this PC (knowledge/device_target.py); phones are built as an Android bundle.
+const COMPUTE = { cpu: "CPU", "gpu-cuda": "NVIDIA GPU (CUDA)", "gpu-opencl": "GPU (OpenCL)" };
 let runLive = "";
 let runLayers = null;           // { lp, model } of the review shown, for its "Per-layer view" button
 
@@ -1467,6 +1469,7 @@ function runSectionHtml(review) {
     const s = r.summary || {};
     cls = "ok";
     line = `✓ Ran on ${r.device}: generation ${tps(s.generation_tps)}, prefill ${tps(s.prefill_tps)}, peak memory ${mb(r.peak_memory_kb)} (average of ${(r.runs || []).length} run(s))`;
+    if (r.compute && r.compute !== "cpu") line += `. Peak memory counts the CPU side only (the weights also sit in GPU memory).`;
   } else if (r && !r.ok) {
     cls = "failed";
     line = `✖ Run failed: ${String(r.error || "see the Output panel").slice(0, 300)}`;
@@ -1498,16 +1501,28 @@ function runSectionHtml(review) {
   }
   const hist = (review.runs || []).slice(1, 6).map((h) => {
     const s = h.summary || {};
-    const lim = [h.cpus ? `${h.cpus} CPU` : "", h.memory ? h.memory : ""].filter(Boolean).join(", ") || "no limits";
+    const lim = [COMPUTE[h.compute] && h.compute !== "cpu" ? COMPUTE[h.compute] : "", h.cpus ? `${h.cpus} CPU` : "",
+      h.memory ? h.memory : ""].filter(Boolean).join(", ") || "no limits";
     return `<div class="rv-item"><span class="mk">·</span><span>${escapeHtml(String(h.at || "").replace("T", " ").slice(0, 16))} · ${escapeHtml(lim)} · gen ${tps(s.generation_tps)} · prefill ${tps(s.prefill_tps)}</span></div>`;
   }).join("");
   if (hist) extra += `<div class="run-lbl">Earlier runs</div>${hist}`;
   if (runLive && reviewBusy) extra = `<div class="rv-item"><span class="mk">⏳</span><span id="runLive">${escapeHtml(runLive)}</span></div>` + extra;
+  // The same Hugging Face check on a GPU's own build (Verify on GPU), kept apart from the CPU's.
+  const gv = (review.verify_devices || {})["gpu-cuda"];
+  if (gv) {
+    const ok = gv.status === "passed";
+    extra = `<div class="rv-item${ok ? "" : " rv-warn"}"><span class="mk">${ok ? "✓" : "!"}</span><span>NVIDIA GPU check: ` +
+      (ok ? `matches Hugging Face (max |diff| ${escapeHtml(String(gv.max_abs_diff))}, greedy tokens match)`
+          : `${escapeHtml(gv.status || "")}: ${escapeHtml(String(gv.error || gv.log || "").slice(-200))}`) +
+      `</span></div>` + extra;
+  }
   // Not blocked on a remembered "Docker is down": the run checks Docker itself first.
   const can = verified && !reviewBusy;
   const form = `<div class="run-form">
       <label>Device <select id="runTarget"><option value="pc">This PC (Docker)</option>
-        <option value="phone" disabled>Android phone (connect one with USB debugging)</option></select></label>
+        <option value="phone" disabled>Android phone: build the Android bundle and run it with adb (see SETUP.md)</option></select></label>
+      <label title="Where the model computes. NVIDIA GPU: Docker hands the GPU in (--gpus all) and nntrainer runs with NNTR_ENGINE=cuda; its first run builds nntrainer for CUDA (about as long as the first build). OpenCL needs 4-bit weights, which the workbench does not make yet.">Compute
+        <select id="runDevice">${Object.entries(COMPUTE).map(([k, v]) => `<option value="${k}"${runPrefs.device === k ? " selected" : ""}${k === "gpu-opencl" ? " disabled" : ""}>${v}</option>`).join("")}</select></label>
       <label class="wide">Prompt <textarea id="runPrompt" rows="2">${escapeHtml(runPrefs.prompt)}</textarea></label>
       <label>Tokens <input id="runTokens" type="number" min="1" max="2048" value="${runPrefs.tokens}"></label>
       <label>Runs <input id="runRepeat" type="number" min="1" max="20" value="${runPrefs.repeat}"></label>
@@ -1516,13 +1531,15 @@ function runSectionHtml(review) {
       <label class="chk" title="After the measured runs, run once more with nntrainer's own profiler for the time of every layer (the prompt apart from the generated tokens). The first time, Docker builds a second copy of nntrainer with the profiler on (about as long as the first build). The speeds still come from the normal runs.">
         <span><input id="runPerLayer" type="checkbox"${runPrefs.perLayer ? " checked" : ""}> Per-layer timing</span></label>
     </div>`;
-  const btn = `<button class="rv-btn ok" id="rvRun"${can ? "" : " disabled"} title="${escapeHtml(verified ? "Build in Docker, load on this PC, run and profile" : "Verify first")}">▶ Build, run &amp; profile</button>`;
+  const btn = `<button class="rv-btn ok" id="rvRun"${can ? "" : " disabled"} title="${escapeHtml(verified ? "Build in Docker, load on this PC, run and profile" : "Verify first")}">▶ Build, run &amp; profile</button>` +
+    `<button class="rv-btn" id="rvVerifyGpu"${can ? "" : " disabled"} title="Run Verify's Hugging Face check on the NVIDIA GPU build (first time: builds nntrainer for CUDA). The CPU's Verify result stays as it is.">Verify on GPU</button>`;
   return `<div class="rv-sec">Build, Run &amp; Profile on a device</div><div class="rv-compile ${cls}">
     <div class="row1"><span class="msg-line">${escapeHtml(line)}</span>${btn}</div>${form}${extra}</div>`;
 }
 
 function wireRunSection() {
-  const ids = { runTarget: "target", runPrompt: "prompt", runTokens: "tokens", runRepeat: "repeat", runCpus: "cpus", runMemory: "memory" };
+  const ids = { runTarget: "target", runDevice: "device", runPrompt: "prompt", runTokens: "tokens", runRepeat: "repeat", runCpus: "cpus",
+                runMemory: "memory" };
   for (const [id, key] of Object.entries(ids)) {
     const el = document.getElementById(id);
     if (el) el.oninput = el.onchange = () => { runPrefs[key] = el.value; };
@@ -1536,6 +1553,8 @@ function wireRunSection() {
     runLive = "Starting...";
     codegenAction("run", "", { ...runPrefs });
   };
+  const vg = document.getElementById("rvVerifyGpu");
+  if (vg) vg.onclick = () => codegenAction("verify", "", { device: "gpu-cuda" });
 }
 
 // ---- Docker setup check (engine/knowledge/preflight.py) ----

@@ -266,9 +266,60 @@ Once a model has passed Verify, it is run with its **real** weights and profiled
    * **Disk.** If the profiled run's prompt takes far longer than in the measured runs (the weights were
      read from disk), it is timed once more.
 
-An **Android phone** is the next target: the same build plus the Android NDK, with the files loaded onto
-the phone with `adb`. A Docker image can't run on Android, so loading means pushing the files. The x86_64
-emulator isn't a target, because upstream builds Android for arm64 only.
+### Compute: CPU, NVIDIA GPU or a phone
+
+The model's C++ is the same everywhere. The device is a build option plus the environment it runs with.
+
+| Compute | Where | Status |
+|---|---|---|
+| CPU | this PC, in Docker | everything above |
+| NVIDIA GPU (CUDA) | this PC, in Docker (`--gpus all`) | Verify and Run |
+| GPU (OpenCL: Intel Xe / Arc) | a Linux PC, in Docker | set up only: it needs 4-bit weights, which the workbench does not make yet |
+| Android phone CPU | the phone, with `adb` | Run and LoRA training, from a bundle built in Docker |
+| Snapdragon NPU (8 Elite, 8 Elite Gen 5) | the phone, with `adb` | the same bundle started with `npu`; it needs Qualcomm-side libraries you bring |
+
+**NVIDIA GPU.**
+
+Needs:
+- an NVIDIA driver;
+- Docker Desktop with WSL 2 (Windows), or the NVIDIA Container Toolkit (Linux);
+- an x86-64 CPU with AVX2.
+
+Steps:
+1. **Check Docker Setup**. Its **GPU** line must name the GPU.
+2. Review tab, **Verify on GPU**. The first time, this builds a CUDA image (+1.8 GB) and nntrainer
+   for CUDA (`/work/src/build-wb-cuda`, about 5 minutes at 4 jobs). The CPU's Verify result stays as
+   it is.
+3. In **Build, Run & Profile**, set **Compute: NVIDIA GPU (CUDA)**.
+
+From a terminal: `codegen_review <review.json> verify|run --device gpu-cuda`, or set
+`WORKBENCH_DEVICE=gpu-cuda`.
+
+Limits:
+- With the workbench's FP32 weights under Docker Desktop on Windows, the GPU reads the weights over
+  PCIe every token. It can be slower than the CPU: Qwen3-0.6B gave 2.7 tok/s on an RTX 4060 Laptop
+  GPU, against 6.4 on the CPU. The fast path needs 4-bit weights.
+- **Run with an adapter** always uses the CPU.
+
+**Android phone (CPU or NPU).** A Docker image can't run on Android, so the workbench builds a folder
+to push with `adb`. From `tools/agentic-ai-workbench/extension/engine`:
+
+```
+python -m agents.android_bundle setup                               # once: NDK r26d image + upstream's build_android.sh
+python -m agents.android_bundle ../../generated/<model>/review.json # the bundle
+```
+
+The bundle needs:
+- Verify passed;
+- the converted weights from a PC Run;
+- about 6 GB of free disk;
+- internet (the NDK, Rust crates, OpenBLAS).
+
+It goes to `generated/<model>/deploy/android-arm64-v8a/`. That folder's `README.md` has every `adb`
+command for that model: copy, run, train, pull the adapter back, and the NPU libraries. A training run
+pulled from the phone comes back with `android_bundle <review.json> import <folder>`; then **Run with an
+adapter** can use it on the PC. The plans document (`docs/workbench/WORKBENCH_PLANS.md`, "How to run on
+a GPU or a phone") has the same steps.
 
 Settings: `autoProfile` (on), `autoProfilePerLayer` (on), `runMaxNewTokens` (64), `runRepeats` (3), `runCpus`, `runMemory`, `buildHost`.
 

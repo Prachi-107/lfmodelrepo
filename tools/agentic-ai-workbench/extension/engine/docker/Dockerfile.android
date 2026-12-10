@@ -1,0 +1,64 @@
+# Android (arm64-v8a) build environment for the Agentic AI Workbench
+# (knowledge/android_host.py; devices "android-cpu" and "npu-hexagon").
+#
+# It is the CPU build image (Dockerfile.build, passed in as BASE) plus:
+#   - the Android NDK r26d, the version upstream's Android CI uses
+#     (.github/workflows/android.yml), checked against its sha256. The parts a
+#     64-bit ARM build never uses (32-bit ARM / x86 / RISC-V libraries,
+#     simpleperf, shader tools) are deleted in the same step.
+#   - Rust with the aarch64-linux-android standard library, for the
+#     tokenizer library upstream's build_tokenizer_android.sh builds from the
+#     in-tree crate (Applications/CausalLM/tokenizers_c_win). rustup-init is
+#     checked against the sha256 rust-lang.org publishes next to it.
+#
+# Upstream's Applications/CausalLM/build_android.sh then builds nntrainer
+# (ndk-build) and the CausalLM libraries (meson) in the build volume, and the
+# workbench builds the generated model's runner against them.
+#
+# The image tag is the hash of Dockerfile.build and this file. Proxy settings
+# arrive as the predefined build args HTTP_PROXY / HTTPS_PROXY / NO_PROXY.
+# The workbench always passes BASE (docker_host.build_image); the default only
+# keeps `docker build` from warning about an empty one.
+ARG BASE=ubuntu:24.04
+FROM ${BASE}
+
+ARG NDK_VERSION=r26d
+ARG NDK_SHA256=eefeafe7ccf177de7cc57158da585e7af119bb7504a63604ad719e4b2a328b54
+ARG RUST_VERSION=1.91.0
+
+RUN apt-get update && apt-get install -y --no-install-recommends unzip \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN set -e; \
+    curl -fsSL -o /tmp/ndk.zip \
+        https://dl.google.com/android/repository/android-ndk-${NDK_VERSION}-linux.zip; \
+    echo "${NDK_SHA256}  /tmp/ndk.zip" | sha256sum -c -; \
+    unzip -q /tmp/ndk.zip -d /opt; rm -f /tmp/ndk.zip; \
+    mv /opt/android-ndk-${NDK_VERSION} /opt/android-ndk; \
+    cd /opt/android-ndk; \
+    rm -rf simpleperf shader-tools sources/third_party; \
+    L=toolchains/llvm/prebuilt/linux-x86_64; \
+    rm -rf $L/sysroot/usr/lib/arm-linux-androideabi $L/sysroot/usr/lib/i686-linux-android \
+           $L/sysroot/usr/lib/x86_64-linux-android $L/sysroot/usr/lib/riscv64-linux-android; \
+    find $L/lib/clang -type f \( -name '*-arm-android*' -o -name '*-i686-android*' \
+         -o -name '*-x86_64-android*' -o -name '*-riscv64-android*' \) -delete; \
+    test -x $L/bin/aarch64-linux-android29-clang; \
+    test -f $L/sysroot/usr/lib/aarch64-linux-android/libc++_shared.so
+
+ENV ANDROID_NDK=/opt/android-ndk
+
+RUN set -e; \
+    curl -fsSL -o /tmp/rustup-init \
+        https://static.rust-lang.org/rustup/dist/x86_64-unknown-linux-gnu/rustup-init; \
+    curl -fsSL https://static.rust-lang.org/rustup/dist/x86_64-unknown-linux-gnu/rustup-init.sha256 \
+        | awk '{print $1 "  /tmp/rustup-init"}' | sha256sum -c -; \
+    chmod +x /tmp/rustup-init; \
+    RUSTUP_HOME=/opt/rustup CARGO_HOME=/opt/cargo /tmp/rustup-init -y --no-modify-path \
+        --profile minimal --default-toolchain ${RUST_VERSION} --target aarch64-linux-android; \
+    rm -f /tmp/rustup-init; \
+    rm -rf /opt/rustup/toolchains/*/share/doc
+
+# rustup's cargo / rustc find their toolchain here; the crates the tokenizer
+# downloads go to the build volume (CARGO_HOME is set per build).
+ENV RUSTUP_HOME=/opt/rustup
+ENV PATH=/opt/cargo/bin:$PATH

@@ -633,7 +633,7 @@ function runCodegenReview(context, action, partId, comment, runArgs) {
     const r = runArgs || {};
     if (action === "run") {
       if (r.prompt) args.push("--prompt", String(r.prompt));
-      for (const k of ["tokens", "repeat", "cpus", "memory", "target"]) {
+      for (const k of ["tokens", "repeat", "cpus", "memory", "target", "device"]) {
         if (r[k] !== undefined && r[k] !== null && String(r[k]).trim() !== "") args.push(`--${k}`, String(r[k]).trim());
       }
       if (r.perLayer === true) args.push("--per-layer");
@@ -647,6 +647,10 @@ function runCodegenReview(context, action, partId, comment, runArgs) {
         if (r[k] !== undefined && r[k] !== null && String(r[k]).trim() !== "") args.push(`--${flag}`, String(r[k]).trim());
       }
       if (r.perLayer === true) args.push("--per-layer");
+      output.show(true);
+    }
+    if (action === "verify" && r.device) {
+      args.push("--device", String(r.device));
       output.show(true);
     }
     if (action === "verifytrain" || action === "writebackward" || (action === "maketrainable" && !partId)) output.show(true);

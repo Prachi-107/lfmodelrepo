@@ -54,6 +54,7 @@ from typing import Callable, Dict, List, Optional, Tuple
 
 from . import codegen          # codegen and preflight import this module too; the three
 from . import compile_check    # only use each other at call time, never while loading
+from . import device_target
 from . import docker_host
 from . import preflight
 from .code_bank import CodeBank, workbench_dir
@@ -198,7 +199,10 @@ class Ninja:
         """The build statement that links nntr_causallm, or None."""
         for builder in self.builds:
             for out in builder.outs:
-                if out.replace("\\", "/") in (LINK_TARGET, LINK_TARGET + ".exe"):
+                # nntr_causallm at the top of upstream's own CausalLM build
+                # (build_android.sh's builddir_app/cpu) for the Android build.
+                if out.replace("\\", "/") in (LINK_TARGET, LINK_TARGET + ".exe",
+                                               "nntr_causallm"):
                     return builder
         return None
 
@@ -415,10 +419,11 @@ class DockerExecutor:
     kind = "docker"
     windows = False
 
-    def __init__(self, root: Path, variant: str = ""):
+    def __init__(self, root: Path, variant: str = "", device: str = "cpu"):
         self.root = Path(root)
         self.variant = variant
-        self.host = DockerHost(root, variant)
+        self.host = DockerHost(root, variant, device)
+        self.device = self.host.device
 
     @property
     def build_dir(self) -> Path:
@@ -430,6 +435,8 @@ class DockerExecutor:
         another CPU makes another bundle)."""
         built_for = self.host.built_for()
         return "Docker (Ubuntu 24.04, gcc-13" + (
+            f", {device_target.label(self.device)}" if self.device != "cpu" else ""
+        ) + (
             ", nntrainer profiler on" if self.variant == "prof" else ""
         ) + (f", built for {target_label(built_for)}"
              if built_for not in ("", "x86-avx2") else "") + ")"
@@ -505,11 +512,14 @@ class DockerExecutor:
         return self.host.exec(cmd, workdir=self.path(cwd), env=env_extra, timeout=timeout, log=log)
 
 
-def select_executor(nntrainer_root: Optional[os.PathLike] = None, host: Optional[str] = None):
+def select_executor(nntrainer_root: Optional[os.PathLike] = None, host: Optional[str] = None,
+                    device: str = "cpu"):
     """The build host: `host` or $WORKBENCH_BUILD_HOST = docker | native | auto.
     auto: a Docker build that is set up, else a native one that is, else Docker
-    when it is running, else native."""
+    when it is running, else native. A GPU `device` is always Docker's."""
     root = resolve_root(nntrainer_root)
+    if device_target.normalize(device) != "cpu":
+        return DockerExecutor(root, device=device)
     host = (host or os.environ.get("WORKBENCH_BUILD_HOST") or "auto").lower()
     if host == "docker":
         return DockerExecutor(root)
@@ -523,6 +533,22 @@ def select_executor(nntrainer_root: Optional[os.PathLike] = None, host: Optional
     if (native.build_dir / "build.ninja").is_file():
         return native
     return docker if running else native
+
+
+def device_executor(root: Path, device: str, log: Log = print, variant: str = ""):
+    """The Docker executor of a GPU device's own nntrainer build (variant "prof":
+    its profiling build), set up in Docker on first use."""
+    ex = DockerExecutor(root, variant, device)
+    if ex.device != "cpu" and not ex.ninja_file().is_file():
+        log(f"The {device_target.label(ex.device)} needs its own nntrainer build"
+            f" ({' '.join(device_target.meson_options(ex.device))}); setting it up in Docker"
+            " (first time only: about as long as the first CPU build) ...")
+        status = docker_host.setup(root, log, variant=variant, device=ex.device)
+        if not status.get("ok"):
+            raise VerifyError(
+                f"the {device_target.label(ex.device)} build did not set up: "
+                + str(status.get("log") or status.get("missing") or status.get("status"))[-1500:])
+    return ex
 
 
 def build_status(
@@ -1206,15 +1232,27 @@ def verify_generated(
     log: Log = print,
     timeout: int = 900,
     host: Optional[str] = None,
+    device: str = "cpu",
 ) -> dict:
     """Build + run the generated model against a tiny Hugging Face fixture.
     Stores review["verify"]; a pass marks the approved bank entries verified,
-    a logits/token mismatch marks the workbench-written ones failed."""
+    a logits/token mismatch marks the workbench-written ones failed. On a GPU
+    `device` (device_target) the same check runs on that device's build and
+    goes to review["verify_devices"][device]: it says whether the model runs
+    right there, and leaves the code bank and review["verify"] (the CPU's,
+    which Run needs) alone."""
     review_path = Path(review_path)
     review = codegen.load_review(review_path)
     passed, why = codegen.compile_readiness(review)
     if not passed:
         raise codegen.CodegenError(f"Not verified: {why}")
+    device = device_target.normalize(device)
+    if not device_target.on_pc(device):
+        raise codegen.CodegenError(f"Verify runs on this PC; for the {device_target.label(device)}"
+                                   " build the Android bundle and run it with adb")
+    if device_target.runnable(device):
+        raise codegen.CodegenError(f"Not verified on the {device_target.label(device)}: "
+                                   + device_target.runnable(device))
     root = resolve_root(nntrainer_root)
     out_dir = Path(review["out_dir"])
     work = out_dir / "verify"
@@ -1223,13 +1261,20 @@ def verify_generated(
     res = {"at": _now(), "files_hash": current_verify_hash(review), "atol": ATOL_FP32, "ok": False}
 
     def save(update: dict) -> dict:
-        review["verify"] = dict(res, **update)
+        if device == "cpu":
+            review["verify"] = dict(res, **update)
+        else:
+            review.setdefault("verify_devices", {})[device] = dict(res, device=device, **update)
         review["updated_at"] = _now()
         codegen.refresh_review_summary(review)
         review_path.write_text(json.dumps(review, indent=2, default=str), encoding="utf-8")
         return review
 
-    ex = select_executor(root, host)
+    try:
+        ex = (select_executor(root, host) if device == "cpu"
+              else device_executor(root, device, log))
+    except VerifyError as exc:
+        return save({"status": "no_build", "log": str(exc)})
     res["host"], res["host_label"] = ex.kind, ex.describe()
     status = build_status(root, ex=ex)
     if status["ok"] and (status["missing"] or ex.kind == "docker"):
@@ -1453,6 +1498,15 @@ def verify_generated(
         "host": ex.describe(),
     }
     marked = []
+    if device != "cpu":
+        # Another device's result: no evidence about the generated code itself.
+        passed_here = not failures and code == 0
+        log(f"{device_target.label(device)}: " + (
+            f"logits match Hugging Face (max |diff| {numbers.get('max_abs_diff')}) and the greedy"
+            " tokens match." if passed_here else "the model does not match Hugging Face here."))
+        return save(dict(numbers, status="passed" if passed_here else "mismatch",
+                         ok=passed_here, log=run_log,
+                         failures=[summarize_failure(f) for f in failures[:20]]))
     if not failures and code == 0:
         for part in review["parts"]:
             eid = part.get("entry_id")

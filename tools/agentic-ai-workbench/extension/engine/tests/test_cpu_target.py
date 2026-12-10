@@ -385,7 +385,7 @@ def test_deploy_names_follow_the_build():
         assert ex.host.machine() == "aarch64" and ex.describe().endswith("built for ARM64)")
         assert rm.deploy_dir(review, ex, "train").name == "linux-aarch64-train"
         assert "(linux-aarch64)" in rm.RUNTIME_DOCKERFILE.format(
-            model="m", exe="run_m", base="ubuntu", platform=rm.deploy_base(ex))
+            model="m", exe="run_m", base="ubuntu", platform=rm.deploy_base(ex), packages="")
     for name, kind in (("linux-aarch64", "run"), ("linux-aarch64-train-prof", "train"),
                        ("linux-x86_64-lora", "lora"), ("linux-x86_64-prof", "run")):
         assert rm.runner_kind(Path(name)) == kind
