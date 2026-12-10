@@ -3,8 +3,8 @@
   "failures": 0,
   "disabled": 0,
   "errors": 0,
-  "timestamp": "2026-12-07T05:56:48Z",
-  "time": "0.138s",
+  "timestamp": "2026-12-09T21:57:50Z",
+  "time": "0.597s",
   "name": "AllTests",
   "testsuites": [
     {
@@ -13,8 +13,8 @@
       "failures": 0,
       "disabled": 0,
       "errors": 0,
-      "timestamp": "2026-12-07T05:56:48Z",
-      "time": "0.138s",
+      "timestamp": "2026-12-09T21:57:50Z",
+      "time": "0.597s",
       "testsuite": [
         {
           "name": "FP32MatchesHFReference",
@@ -22,8 +22,8 @@
           "line": 33,
           "status": "RUN",
           "result": "COMPLETED",
-          "timestamp": "2026-12-07T05:56:48Z",
-          "time": "0.082s",
+          "timestamp": "2026-12-09T21:57:50Z",
+          "time": "0.537s",
           "classname": "WorkbenchVerify"
         },
         {
@@ -32,8 +32,8 @@
           "line": 63,
           "status": "RUN",
           "result": "COMPLETED",
-          "timestamp": "2026-12-07T05:56:48Z",
-          "time": "0.056s",
+          "timestamp": "2026-12-09T21:57:51Z",
+          "time": "0.059s",
           "classname": "WorkbenchVerify"
         }
       ]
