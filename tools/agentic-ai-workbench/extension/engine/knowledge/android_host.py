@@ -17,8 +17,9 @@ same build: the NPU is chosen when the program runs (NNTR_USE_HEXAGON_CDSP=1).
                (engine/docker/Dockerfile.android)
     container  nntr-wb-build-<key>-android, on the PC builds' volume: the copy
                of the checkout is shared
-    build      upstream's Applications/CausalLM/build_android.sh
-               -Denable-hexagon-cdsp=true: the tokenizer library (Rust),
+    build      upstream's Applications/CausalLM/build_android.sh with
+               device_target.ANDROID_OPTIONS (built again when they change):
+               the tokenizer library (Rust),
                nntrainer (/work/src/builddir, ndk-build) and the CausalLM
                libraries (/work/src/builddir_app/cpu, meson), at most
                docker_host.build_jobs() compiles at a time
@@ -30,8 +31,9 @@ same build: the NPU is chosen when the program runs (NNTR_USE_HEXAGON_CDSP=1).
                phone runs here), model/ (the configs and tokenizer; the FP32
                weights stay in generated/<slug>/run/model, the same file works
                on a phone), train/ (the packed data of the last training run),
-               run_on_phone.sh, train_on_phone.sh and README.md with the adb
-               commands
+               run_on_phone.sh, train_on_phone.sh (they save nntrainer's
+               messages from logcat next to the output) and README.md with
+               the adb commands
 
 Nothing here talks to a phone: the user runs the adb commands in README.md.
 import_phone_run() brings a training run pulled from the phone back to
@@ -72,6 +74,8 @@ ENGINE_BUILD = docker_host.CSRC / "builddir"
 ENGINE_LIBS = ENGINE_BUILD / "android_build_result/lib" / ABI
 BUILD_SCRIPT = docker_host.CSRC / "Applications/CausalLM/build_android.sh"
 BUILD_OPTIONS = device_target.meson_options(DEVICE)
+BLAS_THREADS = next((o.split("=", 1)[1] for o in BUILD_OPTIONS
+                     if o.startswith("-Dopenblas-num-threads=")), "1")
 # Left out of the copy for the PC builds (docker_host.SKIP_PATHS) but on the
 # Android nntrainer build's include path.
 EXTRA_SOURCES = ("subprojects/ruy",)
@@ -89,6 +93,33 @@ HTP_SKELETONS = {"v79": "Snapdragon 8 Elite (SM8750)", "v81": "Snapdragon 8 Elit
 RUNNER_WHAT = {"run": "one run: the answer and its speed",
                "train": "LoRA training (the adapter goes to out/<time>/)"}
 NPU_LOG_LINES = ("ggml-hex: HTP0 new session", "nntr-htp-bridge: allocated weight arena")
+# The NPU takes a matrix product only when all three sizes are at least 64
+# (sgemm_fp32 in nntrainer/hexagon/hexagon_compute_ops.cpp) and it has at most
+# 1024 rows, so a prompt needs 64 tokens to reach it.
+NPU_MIN_ROWS, NPU_MAX_ROWS = 64, 1024
+# Prompt tokens the phone's runner reads in one pass. The PC's Run keeps the
+# model's init_seq_len (64), and CausalLM cuts a longer prompt to it.
+PHONE_PROMPT_TOKENS = 256
+# What run_on_phone.sh asks without a prompt: 133 Qwen3 tokens, so the prompt
+# reaches the NPU (no quotes, $ or backslashes: it sits in a shell string).
+LONG_PROMPT = (
+    "Read the passage and answer the question after it. A Snapdragon phone has three kinds"
+    " of processors. The CPU cores run Android and the apps. The Adreno GPU draws the screen"
+    " and runs graphics. The Hexagon NPU is built for the large matrix products at the heart"
+    " of neural networks, and it does them with far less time and energy than the CPU."
+    " Running a language model on the phone therefore means sending those matrix products"
+    " to the NPU while the CPU keeps the small and irregular steps, such as normalization,"
+    " choosing the next word and the training optimizer. Question: which processor is"
+    " designed for the matrix products of neural networks, and what stays on the CPU?"
+)
+# nntrainer writes its messages to the phone's log (tag nntrainer), not to the
+# program's output; FastRPC's are under adsprpc. The scripts save both, and
+# show the lines with these words (lowercase in every nntrainer message about
+# work that went back to the CPU: hexagon_compute_ops.cpp, mha_core_train.cpp).
+LOG_TAGS = ("nntrainer", "adsprpc")
+FALLBACK_WORDS = ("fall back", "falling back", "declined", "failed", "overflow")
+# build_android.sh records the engine options it built with (engine_arg=...).
+MODE_FILE = ENGINE_BUILD / "android_build_result/causallm-build-mode.ini"
 
 # Run in the build container (python3 is in the image): the libraries a
 # program needs, recursively, from its ELF NEEDED entries.
@@ -137,13 +168,23 @@ class AndroidExecutor(verify.DockerExecutor):
 
     def prepare(self, log: Optional[Log] = None):
         """The copy of the checkout up to date, then nntrainer's Android build
-        (ndk-build follows nntrainer's sources) and its installed libraries."""
+        (ndk-build follows nntrainer's sources) and its installed libraries.
+        A build made with other options is built again with upstream's script."""
         passed, detail = self.host.sync_checkout(log)
         if not passed:
             return passed, detail
         passed, detail = push_extra_sources(self.host)
         if not passed:
             return passed, detail
+        built = built_options(self.host)
+        if built != BUILD_OPTIONS:
+            if log:
+                log(rebuild_reason(built))
+            code, out = self.host.exec(build_command(), timeout=4 * 3600, log=log)
+            if code != 0:
+                return False, "the Android build failed:\n" + out[-4000:]
+            self.host.mirror_build()
+            return True, ""
         code, out = self.host.exec(engine_build_command(), timeout=7200, log=log)
         if code != 0:
             return False, "nntrainer's Android build failed:\n" + out[-4000:]
@@ -181,6 +222,28 @@ def push_extra_sources(host: docker_host.DockerHost):
     return host.push([host.root / rel for rel in EXTRA_SOURCES if (host.root / rel).is_dir()])
 
 
+def parse_mode_file(text: str) -> List[str]:
+    """The engine options in build_android.sh's causallm-build-mode.ini."""
+    return [line.split("=", 1)[1].strip() for line in text.splitlines()
+            if line.startswith("engine_arg=")]
+
+
+def built_options(host: docker_host.DockerHost) -> Optional[List[str]]:
+    """The options the Android build was made with; None when there is none."""
+    code, out = host.exec(f"test -f {host.cbuild}/build.ninja"
+                          f" && test -f {ENGINE_LIBS}/libnntrainer.so && cat {MODE_FILE}",
+                          timeout=60)
+    return parse_mode_file(out) if code == 0 else None
+
+
+def rebuild_reason(built: Optional[List[str]]) -> str:
+    """The log line before upstream's build runs."""
+    what = ("first time only" if built is None else
+            "it was built with " + (" ".join(built) or "no options") + ": building it again")
+    return ("Building nntrainer and the CausalLM libraries for Android (upstream's"
+            f" build_android.sh {' '.join(BUILD_OPTIONS)}; {what}) ...")
+
+
 def setup(root: Path, log: Log = print) -> dict:
     """Image, container, the copy of the checkout and upstream's Android build
     (first time: about as long as the first CPU build, plus the NDK download)."""
@@ -200,10 +263,9 @@ def setup(root: Path, log: Log = print) -> dict:
         passed, detail = push_extra_sources(host)
     if not passed:
         return {"ok": False, "status": "setup_failed", "log": detail}
-    if host.exec(f"test -f {host.cbuild}/build.ninja && test -f {ENGINE_LIBS}/libnntrainer.so",
-                 timeout=60)[0] != 0:
-        log("Building nntrainer and the CausalLM libraries for Android (upstream's"
-            " build_android.sh " + " ".join(BUILD_OPTIONS) + "; first time only) ...")
+    built = built_options(host)
+    if built != BUILD_OPTIONS:
+        log(rebuild_reason(built))
         code, out = host.exec(build_command(), timeout=4 * 3600, log=log)
         if code != 0:
             return {"ok": False, "status": "setup_failed", "build_dir": str(host.build_dir),
@@ -264,8 +326,21 @@ def _phone_model(review: dict, deploy: Path, log: Log) -> Path:
                            " computer yet (Review tab -> Run downloads them)")
     run_dir = Path(review["out_dir"]) / "run" / "model"
     bin_path = rm.convert_weights(review, Path(model_dir), run_dir, log=log)
-    rm.prepare_run_dir(review, Path(model_dir), deploy / "model", bin_path, 64)
+    cfg = rm.prepare_run_dir(review, Path(model_dir), deploy / "model", bin_path, 64)
+    nntr = phone_run_config(json.loads(cfg.read_text(encoding="utf-8")))
+    cfg.write_text(json.dumps(nntr, indent=2), encoding="utf-8")
     return bin_path
+
+
+def phone_run_config(nntr: dict) -> dict:
+    """The run's nntr_config.json for the phone: prompts of up to
+    PHONE_PROMPT_TOKENS tokens in one pass (enough rows for the NPU), and room
+    for them and the answer in the KV cache."""
+    out = dict(nntr)
+    out["init_seq_len"] = max(int(out.get("init_seq_len") or 0), PHONE_PROMPT_TOKENS)
+    out["max_seq_len"] = max(int(out.get("max_seq_len") or 0),
+                             out["init_seq_len"] + int(out.get("num_to_generate") or 0))
+    return out
 
 
 def train_blocker(review: dict) -> Optional[str]:
@@ -282,8 +357,9 @@ def train_blocker(review: dict) -> Optional[str]:
 
 
 def _key(review: dict, ex: AndroidExecutor, train: bool) -> str:
-    """What the bundle depends on: the runners' sources, the generated code, the build."""
-    keys = [rm._bundle_key(review, ex)]  # pylint: disable=protected-access
+    """What the bundle depends on: the runners' sources, the generated code, the
+    build and its options (a rebuild with other options changes the libraries)."""
+    keys = [rm._bundle_key(review, ex), " ".join(BUILD_OPTIONS)]  # pylint: disable=protected-access
     if train:
         keys.append(rm._bundle_key(review, ex, tm.train_runner_source))  # pylint: disable=protected-access
         data = Path(review["out_dir"]) / "train" / "data"
@@ -371,15 +447,20 @@ def _now() -> str:
 
 
 # -------------------------------------------------------- phone scripts
-_SCRIPT_HEAD = """#!/system/bin/sh
+# Shell text: the @NAME@ markers are filled in by _fill (no str.format, so the
+# shell's own braces and backslashes stay as they are).
+_SCRIPT_HEAD = r"""#!/system/bin/sh
 # Generated by the Agentic AI Workbench (knowledge/android_host.py) -- do not edit.
-# {what}
+# @WHAT@
 #   cpu  the phone's CPU
 #   npu  the big matrix products on the Snapdragon NPU (Hexagon), the rest on
-#        the CPU: needs libggml-hexagon.so and libggml-htp-v<NN>.so in ./htp
-#        (README.md, "NPU")
+#        the CPU: needs libggml-hexagon.so, libggml-htp-v<NN>.so and the
+#        libraries libggml-hexagon.so needs in ./htp (README.md, "NPU")
+# nntrainer writes its messages to the phone's log (logcat): the script saves
+# them next to the output and, with npu, shows the ones about work that went
+# back to the CPU.
 HERE=$(cd "$(dirname "$0")" && pwd)
-MODE=${{1:-cpu}}
+MODE=${1:-cpu}
 [ $# -gt 0 ] && shift
 export LD_LIBRARY_PATH="$HERE/lib:$HERE/htp:$LD_LIBRARY_PATH"
 export NNTR_ENGINE=cpu
@@ -393,47 +474,83 @@ case "$MODE" in
     export NNTR_USE_HEXAGON_CDSP=1
     export ADSP_LIBRARY_PATH="$HERE/htp;/vendor/lib/rfsa/adsp;/vendor/dsp/cdsp;/system/lib/rfsa/adsp;/dsp"
     ;;
-  *) echo "usage: sh $0 cpu|npu {usage}" >&2; exit 2 ;;
+  *) echo "usage: sh $0 cpu|npu @USAGE@" >&2; exit 2 ;;
 esac
+START=$(date '+%m-%d %H:%M:%S.000')
 """
 
-_NPU_CHECK = """if [ "$MODE" = npu ]; then
-  if grep -q -e '{0}' -e '{1}' "$LOG"; then
-    echo "NPU: used (the bridge log lines are in $LOG)"
+# After the program: the phone's log since START into $NLOG, then (npu) whether
+# the bridge ran and nntrainer's messages about work that went back to the CPU.
+_AFTER_RUN = r"""logcat -d -T "$START" -s @TAGS@ > "$NLOG" 2>/dev/null
+if [ "$MODE" = npu ]; then
+  if grep -q -e '@LINE0@' -e '@LINE1@' "$LOG"; then
+    echo "NPU: used (the bridge's lines are in $LOG)"
   else
-    echo "NPU: NOT used -- every op ran on the CPU (README.md, NPU)"
+    echo "NPU: NOT used -- everything ran on the CPU (README.md, NPU)"
+  fi
+  if grep -q @WORDS@ "$NLOG" 2>/dev/null; then
+    echo "nntrainer sent work back to the CPU or could not load a library (all its messages: $NLOG):"
+    grep @WORDS@ "$NLOG" | head -n 5
   fi
 fi
 """
 
+_RUN_BODY = r"""LOG="$HERE/last_run.log"
+NLOG="$HERE/last_run.logcat.txt"
+if [ $# -gt 0 ]; then
+  PROMPT="$*"
+else
+  PROMPT="@PROMPT@"
+fi
+"$HERE/bin/run_@SLUG@" "$HERE/model" --prompt "$PROMPT" 2>&1 | tee "$LOG"
+@AFTER@if [ "$MODE" = npu ]; then
+  P=$(sed -n 's/.*"prefill_tokens":\([0-9][0-9]*\).*/\1/p' "$LOG" | head -n 1)
+  if [ -n "$P" ] && [ "$P" -lt @MIN@ ]; then
+    echo "The prompt had $P tokens: the NPU takes a prompt of @MIN@ tokens or more, so this one ran on the CPU (README.md, NPU)."
+  fi
+fi
+"""
+
+_TRAIN_BODY = r"""OUT="$HERE/out/$(date +%Y%m%d-%H%M%S)"
+mkdir -p "$OUT"
+LOG="$OUT/output.log"
+NLOG="$OUT/logcat.txt"
+echo "mode=$MODE" > "$OUT/phone.txt"
+getprop ro.product.model >> "$OUT/phone.txt" 2>/dev/null
+getprop ro.soc.model >> "$OUT/phone.txt" 2>/dev/null
+env | grep '^NNTR_HEXAGON' >> "$OUT/phone.txt"
+"$HERE/bin/train_@SLUG@" "$HERE/model" "$HERE/train" "$OUT" 2>&1 | tee "$LOG"
+@AFTER@echo "adapter and log: $OUT"
+"""
+
+
+def _fill(text: str, **values: str) -> str:
+    for name, value in values.items():
+        text = text.replace(f"@{name.upper()}@", value)
+    return text
+
+
+def _after_run() -> str:
+    return _fill(_AFTER_RUN, tags=" ".join(f"{t}:V" for t in LOG_TAGS),
+                 line0=NPU_LOG_LINES[0], line1=NPU_LOG_LINES[1],
+                 words=" ".join(f"-e '{w}'" for w in FALLBACK_WORDS))
+
 
 def run_script(slug: str) -> str:
-    """run_on_phone.sh: one run of the model, its text and speed."""
-    return (_SCRIPT_HEAD.format(what=f"Runs {slug} on this phone: sh run_on_phone.sh cpu|npu"
-                                     " [prompt ...]", usage="[prompt ...]")
-            + f"""LOG="$HERE/last_run.log"
-if [ $# -gt 0 ]; then
-  "$HERE/bin/run_{slug}" "$HERE/model" --prompt "$*" 2>&1 | tee "$LOG"
-else
-  "$HERE/bin/run_{slug}" "$HERE/model" 2>&1 | tee "$LOG"
-fi
-""" + _NPU_CHECK.format(*NPU_LOG_LINES))
+    """run_on_phone.sh: one run of the model, its text and speed (without a
+    prompt: LONG_PROMPT, long enough for the NPU)."""
+    head = _fill(_SCRIPT_HEAD, what=f"Runs {slug} on this phone: sh run_on_phone.sh cpu|npu"
+                                    " [prompt ...]", usage="[prompt ...]")
+    return head + _fill(_RUN_BODY, slug=slug, prompt=LONG_PROMPT, after=_after_run(),
+                        min=str(NPU_MIN_ROWS))
 
 
 def train_script(slug: str) -> str:
     """train_on_phone.sh: LoRA training on the packed data in ./train; the
-    adapter and the log go to ./out/<time>/."""
-    return (_SCRIPT_HEAD.format(what=f"LoRA-trains {slug} on this phone: sh train_on_phone.sh"
-                                     " cpu|npu", usage="")
-            + f"""OUT="$HERE/out/$(date +%Y%m%d-%H%M%S)"
-mkdir -p "$OUT"
-LOG="$OUT/output.log"
-echo "mode=$MODE" > "$OUT/phone.txt"
-getprop ro.product.model >> "$OUT/phone.txt" 2>/dev/null
-getprop ro.soc.model >> "$OUT/phone.txt" 2>/dev/null
-"$HERE/bin/train_{slug}" "$HERE/model" "$HERE/train" "$OUT" 2>&1 | tee "$LOG"
-""" + _NPU_CHECK.format(*NPU_LOG_LINES) + """echo "adapter and log: $OUT"
-""")
+    adapter and the logs go to ./out/<time>/."""
+    head = _fill(_SCRIPT_HEAD, what=f"LoRA-trains {slug} on this phone: sh train_on_phone.sh"
+                                    " cpu|npu", usage="")
+    return head + _fill(_TRAIN_BODY, slug=slug, after=_after_run())
 
 
 # pylint: disable-next=too-many-arguments
@@ -511,15 +628,20 @@ def readme(review: dict, slug: str, bin_path: Path, runners: List[str], libs: di
         "",
         "```",
         f"adb shell \"sh {phone}/run_on_phone.sh cpu 'What is the capital of France?'\"",
-        f"adb shell \"sh {phone}/run_on_phone.sh cpu\"          # the model's sample prompt",
+        f"adb shell \"sh {phone}/run_on_phone.sh cpu\"          # a built-in prompt of about"
+        " 130 tokens",
         "```",
         "",
         "The answer is printed between `WORKBENCH_TEXT_BEGIN` and `WORKBENCH_TEXT_END`; the"
         " `WORKBENCH_RUN` line has the speed (prefill / generation tokens and milliseconds) and"
-        f" the peak memory. The whole output is also in `{phone}/last_run.log`:",
+        f" the peak memory. The phone reads prompts of up to {PHONE_PROMPT_TOKENS} tokens (a"
+        " longer one is cut at the end). The whole output is also in"
+        f" `{phone}/last_run.log`, and nntrainer's messages from the phone's log in"
+        " `last_run.logcat.txt`:",
         "",
         "```",
         f"adb pull {phone}/last_run.log",
+        f"adb pull {phone}/last_run.logcat.txt",
         "```",
         "",
     ]
@@ -537,7 +659,8 @@ def readme(review: dict, slug: str, bin_path: Path, runners: List[str], libs: di
             "```",
             "",
             "`out/<time>/` has `lora_adapter.bin` (the adapter), `output.log` (every step's"
-            " loss) and `phone.txt` (mode and phone). To run the adapter on the PC, bring it"
+            " loss), `logcat.txt` (nntrainer's messages from the phone's log) and `phone.txt`"
+            " (mode, phone and any `NNTR_HEXAGON_*` switch). To run the adapter on the PC, bring it"
             " into the workbench (it checks the adapter and writes the lora_adapter.json Run"
             " with an adapter needs):",
             "",
@@ -550,47 +673,162 @@ def readme(review: dict, slug: str, bin_path: Path, runners: List[str], libs: di
             " folder.)",
             "",
         ]
+    lines += npu_section(review, phone, deploy, no_train)
     lines += [
-        f"## {4 if no_train else 5}. NPU (Snapdragon 8 Elite / 8 Elite Gen 5)",
-        "",
-        "The same programs use the NPU when they are started with `npu`. They need two libraries"
-        " that neither nntrainer nor the workbench ship: `libggml-hexagon.so` (the ggml-hexagon"
-        " bridge that exports `nntr_htp_bridge_*`) and the DSP skeleton for the chip:"
-        + ", or".join(f" `libggml-htp-{v}.so` for the {chip}" for v, chip in HTP_SKELETONS.items())
-        + "."
-        " They come from the ggml-hexagon fork (`nntr-htp-bridge.cpp`) and are built with"
-        " Qualcomm's Hexagon SDK. The commands below use v79; use v81 on an 8 Elite Gen 5.",
-        "",
-        "```",
-        f"adb push libggml-hexagon.so libggml-htp-v79.so {phone}/htp/",
-        f"adb shell \"sh {phone}/run_on_phone.sh npu 'What is the capital of France?'\"",
-        *([] if no_train else [f"adb shell \"sh {phone}/train_on_phone.sh npu\""]),
-        "```",
-        "",
-        "The script prints `NPU: used` when the log has the bridge's lines"
-        f" (`{NPU_LOG_LINES[0]}`, `{NPU_LOG_LINES[1]}`), else `NPU: NOT used`: without the"
-        " libraries every op runs on the CPU and the run still finishes, so check that line.",
-        "",
-        "Check the NPU against the CPU: run the same command with `cpu`. A training run's"
-        " per-step losses agree to about 0.05% (the NPU accumulates in FP16).",
-        "",
-        "What goes to the NPU with these FP32 weights: the tied lm_head and the large FP32"
-        " matrix products (all three sizes at least 64, at most 1024 rows: the prompt and"
-        " training batches). Generating one token at a time stays on the CPU, so the NPU"
-        " speeds up the prompt and training, not generation. The 4-bit (Q4_0) frozen-weight"
-        " path needs a checkpoint made with upstream's `nntr_quantize --isa ARM`, which the"
-        " workbench does not make yet.",
-        "",
         "## Troubleshooting",
         "",
         "- `not found` / `library ... not found`: the `lib/` folder was not pushed, or the"
         " script was not run with `sh` (it sets `LD_LIBRARY_PATH`).",
         "- `Permission denied`: run the `chmod` line again.",
         "- The phone kills the run (no output, `Killed`): not enough free memory; close apps.",
+        "- Generation is slow (`generation_tokens` / `generation_ms` in `WORKBENCH_RUN`): this"
+        f" build uses {BLAS_THREADS} OpenBLAS threads, upstream's advice for NPU training, and"
+        " on the PC more OpenBLAS threads made generation much slower. Build with upstream's"
+        " one thread and bundle again, on the PC in `tools/agentic-ai-workbench/extension/engine`,"
+        " then push `bin` and `lib` again."
+        " Keep the variable set whenever you bundle: without it the next bundle builds with"
+        f" {device_target.ANDROID_BLAS_THREADS} threads again.",
+        "",
+        "  ```",
+        f"  export {device_target.ANDROID_BLAS_ENV}=1            # PowerShell:"
+        f" $env:{device_target.ANDROID_BLAS_ENV}=1",
+        "  python -m agents.android_bundle setup",
+        f"  python -m agents.android_bundle ../../generated/{slug}/review.json",
+        "  ```",
+        "",
+        "- `NPU: NOT used`: read the saved phone log (`last_run.logcat.txt`, or"
+        " `out/<time>/logcat.txt` for training; `adb logcat -d -s nntrainer` shows it too)."
+        " `dlopen(libggml-hexagon.so) failed: ... \"libggml-base.so\" not found`: push that"
+        " library into `htp/` (see NPU). `adsprpc` errors: the skeleton is not the chip's"
+        " (v79 / v81) or is not in `htp/`.",
         "- Start again: `adb shell rm -rf " + phone + "` and copy again.",
         "",
     ]
     return "\n".join(lines)
+
+
+def model_type(deploy: Path) -> str:
+    """config.json's model_type of the bundled model ('' when it has none)."""
+    try:
+        return str(json.loads((deploy / "model" / "config.json").read_text(
+            encoding="utf-8")).get("model_type") or "")
+    except (OSError, ValueError):
+        return ""
+
+
+def train_rows(deploy: Path) -> Optional[tuple]:
+    """(batch, sequence length) of the bundled training data, or None."""
+    try:
+        nntr = json.loads((deploy / "train" / "nntr_config.json").read_text(encoding="utf-8"))
+        train = json.loads((deploy / "train" / "train.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    seq = int(train.get("seq_len") or nntr.get("init_seq_len") or 0)
+    return int(nntr.get("batch_size") or 1), seq
+
+
+def npu_section(review: dict, phone: str, deploy: Path, no_train: Optional[str]) -> List[str]:
+    """README.md's NPU part: the libraries to bring, the commands, what goes to
+    the NPU with these FP32 weights and the switches for a wrong result."""
+    skeletons = ", or".join(f" `libggml-htp-{v}.so` for the {chip}"
+                            for v, chip in HTP_SKELETONS.items())
+    lines = [
+        f"## {4 if no_train else 5}. NPU (Snapdragon 8 Elite / 8 Elite Gen 5)",
+        "",
+        "The same programs use the NPU when they are started with `npu`. They need libraries that"
+        " neither nntrainer nor the workbench ship:",
+        "",
+        "- `libggml-hexagon.so`, the ggml-hexagon bridge that exports `nntr_htp_bridge_*`. It comes"
+        " from the ggml-hexagon fork (`nntr-htp-bridge.cpp`) and is built with Qualcomm's Hexagon"
+        " SDK.",
+        f"- the DSP skeleton for the chip:{skeletons}.",
+        "- the libraries `libggml-hexagon.so` itself needs. List them on the PC with"
+        " `llvm-readelf -d libggml-hexagon.so | grep NEEDED` (`readelf` works too) and push every"
+        " `libggml*.so` in that list into `htp/` as well: a llama.cpp-style build needs"
+        " `libggml-base.so` (often `libggml.so` too). The phone has the others (`libc.so`,"
+        " `libcdsprpc.so`, ...), and `lib/` has `libc++_shared.so`. A missing one does not stop"
+        " the run: everything quietly runs on the CPU.",
+        "",
+        "The commands below use v79; use v81 on an 8 Elite Gen 5.",
+        "",
+        "```",
+        f"adb push libggml-hexagon.so libggml-htp-v79.so {phone}/htp/",
+        f"adb push libggml-base.so {phone}/htp/          # only if the NEEDED list has it",
+        f"adb shell \"sh {phone}/run_on_phone.sh npu\"     # the built-in prompt (about 130"
+        " tokens)",
+        f"adb shell \"sh {phone}/run_on_phone.sh cpu\"     # the same prompt on the CPU",
+        *([] if no_train else [f"adb shell \"sh {phone}/train_on_phone.sh npu\"",
+                               f"adb shell \"sh {phone}/train_on_phone.sh cpu\""]),
+        "```",
+        "",
+        "What the scripts tell you:",
+        "",
+        "- `NPU: used` when the output has the bridge's lines"
+        f" (`{NPU_LOG_LINES[0]}`, `{NPU_LOG_LINES[1]}`), else `NPU: NOT used`.",
+        "- nntrainer's messages about work that went back to the CPU (a library that did not"
+        " load, a product the NPU declined, an FP16 overflow). They are in the phone's log, not"
+        " in the output: the scripts save that log next to the output and show the first"
+        " five lines.",
+        f"- With a prompt shorter than {NPU_MIN_ROWS} tokens: that the prompt ran on the CPU.",
+        "",
+        "What goes to the NPU with these FP32 weights:",
+        "",
+        f"- Run: the prompt's attention and MLP matrix products (q, k, v, o, gate, up, down),"
+        f" when the prompt has {NPU_MIN_ROWS} tokens or more (the products need"
+        f" {NPU_MIN_ROWS} rows; up to {NPU_MAX_ROWS}). Generating one token at a time stays"
+        " on the CPU, and so does lm_head, so the NPU speeds up the prompt, not generation.",
+        *([] if no_train else [
+            "- Train: the same products for every batch, plus the attention itself and (with the"
+            " full-sequence loss) the tied lm_head, forward and backward. LoRA's own small"
+            " products, the norms, the loss and Adam stay on the CPU."]),
+        "",
+    ]
+    rows = None if no_train else train_rows(deploy)
+    if rows:
+        batch, seq = rows
+        fits = NPU_MIN_ROWS <= batch * seq <= NPU_MAX_ROWS
+        lines += [f"Training here: batch {batch} x sequence {seq} = {batch * seq} rows per"
+                  " product, " + ("which the NPU takes." if fits else
+                                  f"outside the NPU's {NPU_MIN_ROWS} to {NPU_MAX_ROWS} rows: the"
+                                  " products run on the CPU. Change the batch or the sequence"
+                                  " length on the PC and train once there."), ""]
+    if not no_train:
+        lines += [
+            "Check the NPU against the CPU: train with `npu` and with `cpu` and compare the"
+            " per-step losses in the two `output.log` files. They agree to about 0.05% (the NPU"
+            " computes in FP16).",
+            "",
+            "If the NPU's losses are wrong or NaN: these weights are FP32, so their products go"
+            " through the bridge's general FP32 product. Unlike upstream's 4-bit path it has no"
+            " check that the results fit FP16, and some Qwen3 MLP outputs do not. Switch the NPU"
+            " parts off one at a time (the switch goes into `out/<time>/phone.txt`):",
+            "",
+            "```",
+            f"adb shell \"NNTR_HEXAGON_SGEMM_MIN_DIM=100000 sh {phone}/train_on_phone.sh npu\""
+            "   # the big FP32 products",
+            f"adb shell \"NNTR_HEXAGON_NT=0 sh {phone}/train_on_phone.sh npu\""
+            "   # the tied lm_head",
+            f"adb shell \"NNTR_HEXAGON_FLASH_ATTN=0 NNTR_HEXAGON_ATTN_BWD=0 sh {phone}/"
+            "train_on_phone.sh npu\"   # the attention",
+            "```",
+            "",
+        ]
+    lines += [
+        "The 4-bit (Q4_0) frozen-weight path" + ("" if no_train else ", which has that check,")
+        + " needs a checkpoint made with upstream's `nntr_quantize --isa ARM`; the workbench"
+        " does not make it yet.",
+        "",
+    ]
+    kind = model_type(deploy)
+    if kind != "qwen3":
+        lines += [
+            f"Not tested upstream: upstream ran the NPU with Qwen3 only. Of {review.get('model')}"
+            f"{f' ({kind})' if kind else ''}, the layers it shares with Qwen3 (the MLP, and in"
+            " training lm_head) go to the NPU, and its own layers (for example LFM2's"
+            " convolutions) stay on the CPU. Compare with `cpu` before you trust an NPU result.",
+            "",
+        ]
+    return lines
 
 
 # ------------------------------------------------------- phone run back
@@ -651,8 +889,10 @@ def import_phone_run(review_path: Path, folder: Path, log: Log = print) -> dict:
 
 
 __all__ = [
-    "ABI", "AndroidError", "AndroidExecutor", "DEPLOY_NAME", "DEVICE", "PHONE_ROOT", "bundle",
-    "build_command", "collect_libraries", "deploy_dir", "engine_build_command", "executor",
-    "import_phone_run", "parse_collect", "phone_dir", "readme", "run_script", "setup",
-    "train_blocker", "train_script",
+    "ABI", "AndroidError", "AndroidExecutor", "DEPLOY_NAME", "DEVICE", "LONG_PROMPT",
+    "PHONE_PROMPT_TOKENS", "PHONE_ROOT", "build_command", "built_options", "bundle",
+    "collect_libraries", "deploy_dir", "engine_build_command", "executor", "import_phone_run",
+    "model_type", "npu_section", "parse_collect", "parse_mode_file", "phone_dir",
+    "phone_run_config", "readme", "rebuild_reason", "run_script", "setup", "train_blocker",
+    "train_rows", "train_script",
 ]

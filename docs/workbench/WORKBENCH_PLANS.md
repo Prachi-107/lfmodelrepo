@@ -5,7 +5,7 @@ with its status. Part 9 is the earlier plan document (`PLAN_DOCKER_ENGINE_AND_LO
 only points here). Its text is unchanged, apart from its heading levels and a note on its
 parked GPU section.
 
-**Updated:** 2026-12-10, workbench 0.4.24.
+**Updated:** 2026-12-13, workbench 0.4.25.
 
 **Scope of every plan:**
 - Files are written under `tools/agentic-ai-workbench` and `docs/workbench` only.
@@ -36,7 +36,7 @@ parked GPU section.
 
 | Part | Plan | Status | Versions |
 |---|---|---|---|
-| 1 | GPU and NPU | Phases 0 to 2 built. CUDA tested on an RTX 4060 Laptop GPU. The Android bundle is built and unit-tested, but not yet run on a phone. Phases 3 and 4 need nntrainer changes and a go. | 0.4.24 |
+| 1 | GPU and NPU | Phases 0 to 2 built. CUDA tested on an RTX 4060 Laptop GPU. The Android bundle is built and unit-tested, but not yet run on a phone; 0.4.25 fixed what a review of the NPU path found (1.6). Phases 3 and 4 need nntrainer changes and a go. | 0.4.24, 0.4.25 |
 | 2 | C++ generation from the code bank | Steps 1 to 4 done. | 0.4.0 to 0.4.6 |
 | 3 | Docker build, run and profile on this PC | Done. Its phone section became Part 1, phase 2. | 0.4.5, 0.4.6 |
 | 4 | Docker set-up for any user (x86) | All 10 steps done. | 0.4.8, 0.4.9 |
@@ -61,7 +61,7 @@ The model's C++ is the same for every device. The device is chosen by:
 | NVIDIA GPU (CUDA) | this PC, in Docker (`--gpus all`) | Verify and Run tested on an RTX 4060 Laptop GPU |
 | GPU (OpenCL: Intel Xe / Arc) | a Linux PC, in Docker (`--device /dev/dri`) | set up only: needs 4-bit weights, which the workbench does not make yet |
 | Android phone CPU | the phone, through adb | bundle built in Docker; you run it |
-| Snapdragon NPU (Hexagon) | the phone, through adb | the same bundle, started with `npu`; needs two Qualcomm-side libraries |
+| Snapdragon NPU (Hexagon) | the phone, through adb | the same bundle, started with `npu`; needs the ggml-hexagon libraries (built with Qualcomm's Hexagon SDK) |
 
 ### NVIDIA GPU (CUDA) on a PC
 
@@ -130,9 +130,19 @@ python -m agents.android_bundle ../../generated/qwen3/review.json
 ```
 
 `setup` runs once. It builds the image, then runs upstream's
-`Applications/CausalLM/build_android.sh -Denable-hexagon-cdsp=true` in the container
-`nntr-wb-build-<key>-android`, capped at the workbench's build jobs. You can skip it: the
-bundle command runs it when it is needed.
+`Applications/CausalLM/build_android.sh` in the container `nntr-wb-build-<key>-android`, capped
+at the workbench's build jobs, with:
+- `-Denable-hexagon-cdsp=true`: the NPU bridge;
+- `-Dopenblas-num-threads=4`: upstream's advice for NPU training (`LORA_TRAINING.md`; the
+  script's default is 1). `WORKBENCH_ANDROID_OPENBLAS_THREADS=1` builds with 1 instead, if
+  generation on the phone turns out slow (more OpenBLAS threads made generation 12 times slower
+  on the PC, Part 3);
+- `-Denable-test=false`: the Android build never builds the tests, but with them on it fetches
+  googletest and defines `ENABLE_TEST`, which gives `LayerNode` a member that the runners, built
+  without it, do not have.
+
+You can skip `setup`: the bundle command runs it when it is needed, and builds again when the
+options changed (`build_android.sh` records them in `causallm-build-mode.ini`).
 
 The bundle needs:
 - Verify passed on the PC;
@@ -150,6 +160,9 @@ The bundle goes to `generated/<slug>/deploy/android-arm64-v8a/`:
 - `train/`: the packed data;
 - `run_on_phone.sh` and `train_on_phone.sh`;
 - `README.md`, with the commands below written out for that model.
+
+`model/nntr_config.json` reads prompts of up to 256 tokens in one pass (`init_seq_len` 256; the
+PC's Run keeps 64, and CausalLM cuts a longer prompt to it).
 
 **2. Set up the phone, once.**
 
@@ -191,9 +204,13 @@ adb shell chmod 755 /data/local/tmp/nntr-wb/qwen3/bin/run_qwen3 /data/local/tmp/
 adb shell "sh /data/local/tmp/nntr-wb/qwen3/run_on_phone.sh cpu 'What is the capital of France?'"
 adb shell "sh /data/local/tmp/nntr-wb/qwen3/run_on_phone.sh cpu"
 adb pull /data/local/tmp/nntr-wb/qwen3/last_run.log
+adb pull /data/local/tmp/nntr-wb/qwen3/last_run.logcat.txt
 ```
 
-- Without a prompt, the run uses the model's sample prompt.
+- Without a prompt, the run uses a built-in prompt of 133 Qwen3 tokens, long enough for the NPU
+  (64 or more).
+- `last_run.logcat.txt` holds nntrainer's messages from the phone's log (logcat, tags
+  `nntrainer` and `adsprpc`): nntrainer does not print them to the output.
 - The answer is printed between `WORKBENCH_TEXT_BEGIN` and `WORKBENCH_TEXT_END`.
 - The `WORKBENCH_RUN` line has the prompt and generation token counts and milliseconds, and the
   peak memory.
@@ -212,7 +229,8 @@ adb pull /data/local/tmp/nntr-wb/qwen3/out/<time> phone-run-<time>
 `out/<time>/` holds:
 - `lora_adapter.bin`;
 - `output.log`, with every step's loss;
-- `phone.txt`, with the mode and the phone.
+- `logcat.txt`, nntrainer's messages from the phone's log;
+- `phone.txt`, with the mode, the phone and any `NNTR_HEXAGON_*` switch.
 
 To run the adapter on the PC, bring it into the workbench. This checks the adapter against the
 log's layout and writes the `lora_adapter.json` that **Run with an adapter** needs:
@@ -226,19 +244,27 @@ It goes to `generated/qwen3/train/runs/<time>-phone/`.
 
 **6. Use the NPU (Snapdragon 8 Elite / 8 Elite Gen 5).**
 
-The same programs use the NPU when they are started with `npu` instead of `cpu`. They need two
+The same programs use the NPU when they are started with `npu` instead of `cpu`. They need
 libraries that neither nntrainer nor the workbench ships:
 - `libggml-hexagon.so`, the ggml-hexagon bridge, which exports `nntr_htp_bridge_*`;
 - the DSP skeleton for the chip: `libggml-htp-v79.so` for the 8 Elite, or `libggml-htp-v81.so`
-  for the 8 Elite Gen 5.
+  for the 8 Elite Gen 5;
+- the libraries `libggml-hexagon.so` itself needs. List them on the PC with
+  `llvm-readelf -d libggml-hexagon.so | grep NEEDED` (`readelf` works too), and push every
+  `libggml*.so` in that list into `htp/` as well. A llama.cpp-style build needs
+  `libggml-base.so`, often `libggml.so` too. A missing one does not stop the run: everything
+  quietly runs on the CPU.
 
-Both come from the ggml-hexagon fork (`nntr-htp-bridge.cpp`) and are built with Qualcomm's
+They come from the ggml-hexagon fork (`nntr-htp-bridge.cpp`) and are built with Qualcomm's
 Hexagon SDK.
 
 ```
 adb push libggml-hexagon.so libggml-htp-v79.so /data/local/tmp/nntr-wb/qwen3/htp/
-adb shell "sh /data/local/tmp/nntr-wb/qwen3/run_on_phone.sh npu 'What is the capital of France?'"
+adb push libggml-base.so /data/local/tmp/nntr-wb/qwen3/htp/          # only if the NEEDED list has it
+adb shell "sh /data/local/tmp/nntr-wb/qwen3/run_on_phone.sh npu"     # the built-in prompt
+adb shell "sh /data/local/tmp/nntr-wb/qwen3/run_on_phone.sh cpu"     # the same prompt on the CPU
 adb shell "sh /data/local/tmp/nntr-wb/qwen3/train_on_phone.sh npu"
+adb shell "sh /data/local/tmp/nntr-wb/qwen3/train_on_phone.sh cpu"
 ```
 
 The script sets:
@@ -246,26 +272,65 @@ The script sets:
 - `ADSP_LIBRARY_PATH` to the `htp/` folder plus the phone's own DSP folders;
 - `LD_LIBRARY_PATH` to `lib/` and `htp/`.
 
-**Check that the NPU really ran:**
-- The script prints `NPU: used` when the log has the bridge's lines (`ggml-hex: HTP0 new
-  session`, `nntr-htp-bridge: allocated weight arena`), else `NPU: NOT used`. Without the
-  libraries every op silently runs on the CPU and the run still finishes, so read that line.
-- Compare with `cpu`: a training run's per-step losses agree to about 0.05%, because the NPU
-  accumulates in FP16.
+**What the scripts tell you:**
+- `NPU: used` when the output has the bridge's lines (`ggml-hex: HTP0 new session`,
+  `nntr-htp-bridge: allocated weight arena`), else `NPU: NOT used`. Without the libraries every
+  op silently runs on the CPU and the run still finishes, so read that line.
+- nntrainer's messages about work that went back to the CPU: a library that did not load, a
+  product the NPU declined, an FP16 overflow. They go to the phone's log, not to the output; the
+  scripts save that log and show the first five lines.
+- For a prompt under 64 tokens: that the prompt ran on the CPU.
 
 **What goes to the NPU with these FP32 weights:**
-- the tied lm_head;
-- the large FP32 matrix products: at least 64 in every dimension and at most 1024 rows, as in
-  the prompt and in training batches.
+- Run: the prompt's attention and MLP matrix products (q, k, v, o, gate, up, down), when the
+  prompt has 64 tokens or more (every size of a product at least 64, at most 1024 rows).
+  Generating one token at a time stays on the CPU, and so does lm_head. So the NPU speeds up the
+  prompt, not generation.
+- Train: the same products for every batch, plus the attention itself and, with the
+  full-sequence loss, the tied lm_head, forward and backward. LoRA's own small products, the
+  norms, the loss and Adam stay on the CPU. The README says whether the training batches
+  (batch x sequence length; 1 x 64 for qwen3) are within 64 to 1024 rows.
 
-Generating one token at a time stays on the CPU. So the NPU speeds up the prompt and training,
-not generation. The 4-bit (Q4_0) frozen-weight path needs a checkpoint made with
-`nntr_quantize --isa ARM`, which the workbench does not make yet (open item 1.7).
+**Check the NPU against the CPU:** train with `npu` and with `cpu` and compare the per-step
+losses in the two `output.log` files. They agree to about 0.05%, because the NPU computes in
+FP16.
+
+**If the NPU's losses are wrong or NaN:** these weights are FP32, so their products go through
+the bridge's general FP32 product. Unlike upstream's 4-bit path (`fc_frozen`), it has no check
+that the results fit FP16, and some Qwen3 MLP outputs do not. Switch the NPU parts off one at a
+time; the switch is written into `out/<time>/phone.txt`:
+
+```
+adb shell "NNTR_HEXAGON_SGEMM_MIN_DIM=100000 sh /data/local/tmp/nntr-wb/qwen3/train_on_phone.sh npu"   # the big FP32 products
+adb shell "NNTR_HEXAGON_NT=0 sh /data/local/tmp/nntr-wb/qwen3/train_on_phone.sh npu"                   # the tied lm_head
+adb shell "NNTR_HEXAGON_FLASH_ATTN=0 NNTR_HEXAGON_ATTN_BWD=0 sh /data/local/tmp/nntr-wb/qwen3/train_on_phone.sh npu"   # the attention
+```
+
+The 4-bit (Q4_0) frozen-weight path, which has that check, needs a checkpoint made with
+`nntr_quantize --isa ARM`; the workbench does not make it yet (open item 5 in 1.5).
+
+**Models other than Qwen3:** upstream ran the NPU with Qwen3 only. For another model (LFM2, for
+example) the layers it shares with Qwen3 go to the NPU and its own layers stay on the CPU; the
+README says so. Compare with `cpu` before you trust an NPU result.
 
 **Troubleshooting:**
 - `library ... not found`: `lib/` was not pushed, or the script was not started with `sh`.
 - `Permission denied`: run the `chmod` line again.
 - `Killed` with no output: not enough free memory; close apps.
+- `NPU: NOT used`: read the saved phone log (`last_run.logcat.txt`, `out/<time>/logcat.txt`, or
+  `adb logcat -d -s nntrainer`).
+  - `dlopen(libggml-hexagon.so) failed: ... "libggml-base.so" not found`: push that library into
+    `htp/`.
+  - `adsprpc` errors: the skeleton is not the chip's (v79 / v81) or is not in `htp/`.
+- Generation slow (`generation_tokens` / `generation_ms` in `WORKBENCH_RUN`): build with one
+  OpenBLAS thread and bundle again, then push `bin` and `lib` again. Keep the variable set
+  whenever you bundle; without it the next bundle builds with 4 threads again:
+
+  ```
+  export WORKBENCH_ANDROID_OPENBLAS_THREADS=1      # PowerShell: $env:WORKBENCH_ANDROID_OPENBLAS_THREADS=1
+  python -m agents.android_bundle setup
+  python -m agents.android_bundle ../../generated/qwen3/review.json
+  ```
 - To start again: `adb shell rm -rf /data/local/tmp/nntr-wb/qwen3`, then copy again.
 
 ---
@@ -374,7 +439,8 @@ version exists (phase 4).
   - Rust 1.91 with `aarch64-linux-android`, with rustup-init checked against its published
     sha256.
 - `knowledge/android_host.py`:
-  - upstream's `build_android.sh -Denable-hexagon-cdsp=true`, capped with `taskset`;
+  - upstream's `build_android.sh` with `-Denable-hexagon-cdsp=true -Dopenblas-num-threads=4
+    -Denable-test=false` (0.4.25), capped with `taskset`;
   - `AndroidExecutor` compiles and links the runners with `builddir_app/cpu`'s own rules;
   - the libraries come from `llvm-readelf`, recursively, leaving out the phone's own (`libc`,
     `liblog`, ...);
@@ -417,7 +483,7 @@ version exists (phase 4).
 | Verify on GPU (qwen3) | passed, max diff 0.0031170249 (CPU 0.00307738781); the difference changes with `NNTR_ENGINE`, so the GPU path really runs |
 | Run on GPU (Qwen3-0.6B, FP32) | coherent answer; 13.7 tok/s prompt and 2.7 tok/s generation (CPU: 19.8 and 6.4) |
 | 4-bit weights for the GPU | upstream `nntr_quantize --fc_dtype QINT4` fails to save ("This dtype is not supported in save with quantization") |
-| Android bundle | unit-tested (`tests/test_devices.py`), not built: not enough disk |
+| Android bundle | unit-tested (`tests/test_devices.py`; the phone scripts run under `sh` with stand-ins for the phone's programs), not built: not enough disk |
 
 ### 1.5 Open items
 
@@ -432,6 +498,40 @@ version exists (phase 4).
    - then add the phone's numbers here.
 5. **Q4_0 weights for the phone NPU** (`nntr_quantize --isa ARM`).
 6. **Phases 3 and 4**, after a go.
+7. **An FP16 check in the NPU's FP32 product** (nntrainer, `sgemm_fp32` in
+   `nntrainer/hexagon/hexagon_compute_ops.cpp`), as `fc_frozen` has for 4-bit weights: only if
+   the first phone run shows NaN or wrong losses with FP32 weights. An nntrainer change: needs a
+   go.
+8. **The OpenBLAS threads on the phone:** compare generation with 4 and with 1 thread on the
+   first phone run, and keep the faster default.
+
+### 1.6 Review of the NPU path, and the 0.4.25 fixes (2026-12-13)
+
+A review of the NPU path, read in the code without a phone (this PC has none), found no bug
+that stops it. Checked:
+- `-Denable-hexagon-cdsp=true` reaches the Android build (its sources and
+  `-DENABLE_HEXAGON_CDSP=1`), and the engine registers the `htp` context even with
+  `NNTR_ENGINE=cpu`;
+- `npu` tags q, k, v, o, the MLP and the norms (`withHexagonEngine`), and in training also the
+  attention and the full-sequence lm_head;
+- `cpu` mode is all CPU, even with the libraries in `htp/`: every DSP path needs a layer tagged
+  `engine=htp`;
+- a missing library or `libcdsprpc.so` falls back to the CPU instead of crashing;
+- FP32 weights need no ARM layout (only Q4_0 does).
+
+Fixed in 0.4.25 (workbench only):
+
+| Found | Fix |
+|---|---|
+| The README's NPU run used a 15-token prompt; the NPU takes products of 64 rows or more, and the phone's config cut prompts at 64 tokens | `run_on_phone.sh` without a prompt uses a built-in prompt of 133 tokens; the phone's config reads 256 tokens in one pass; the script says when a prompt was too short for the NPU |
+| The README said lm_head goes to the NPU in a run | Corrected: only in training with the full-sequence loss |
+| nntrainer's fallback messages go to logcat, not to the output | The scripts save logcat (`nntrainer`, `adsprpc`) next to the output and show the lines about work that went back to the CPU |
+| `libggml-hexagon.so` may need `libggml-base.so` / `libggml.so` | The README shows how to list them (`llvm-readelf -d ... \| grep NEEDED`) and push them |
+| The CPU side used one OpenBLAS thread | `-Dopenblas-num-threads=4`, upstream's advice for NPU training; `WORKBENCH_ANDROID_OPENBLAS_THREADS=1` goes back to 1 |
+| The Android build fetched googletest and defined `ENABLE_TEST`, which changes `LayerNode`'s layout against the runners | `-Denable-test=false` |
+| A build with other options was reused | `setup` and the bundle build again when `causallm-build-mode.ini` names other options; the bundle key includes them |
+| FP32 products on the NPU have no FP16 check | Documented, with the switches that move each NPU part back to the CPU (open item 7) |
+| Upstream ran the NPU with Qwen3 only | The README says so for other models |
 
 ---
 

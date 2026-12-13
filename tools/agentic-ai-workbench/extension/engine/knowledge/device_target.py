@@ -74,15 +74,40 @@ SUFFIX = {"cpu": "", "gpu-cuda": "-cuda", "gpu-opencl": "-cl", "android-cpu": "-
           "npu-hexagon": "-android"}
 DOCKERFILES = {"gpu-cuda": "Dockerfile.cuda",          # on top of the CPU image
                "android-cpu": "Dockerfile.android", "npu-hexagon": "Dockerfile.android"}
+# OpenBLAS threads of the Android build. 4 is what
+# Applications/CausalLM/LORA_TRAINING.md advises for NPU training (a step went
+# from 3.28 s to 2.81 s). With FP32 weights generation runs its products in
+# OpenBLAS too, and on the PC more OpenBLAS threads made generation drop from
+# 12 to 1 tok/s (docs/workbench/WORKBENCH_PLANS.md, Part 3): no phone has been
+# checked yet, so WORKBENCH_ANDROID_OPENBLAS_THREADS=1 builds with upstream's
+# default instead (android_host rebuilds when the options change).
+ANDROID_BLAS_ENV = "WORKBENCH_ANDROID_OPENBLAS_THREADS"
+ANDROID_BLAS_THREADS = 4
+
+
+def android_blas_threads(env: Optional[Dict[str, str]] = None) -> int:
+    """The Android build's OpenBLAS threads: ANDROID_BLAS_ENV when it is a
+    positive number, else ANDROID_BLAS_THREADS."""
+    value = (os.environ if env is None else env).get(ANDROID_BLAS_ENV, "").strip()
+    return int(value) if value.isdigit() and int(value) > 0 else ANDROID_BLAS_THREADS
+
+
+ANDROID_OPTIONS = ["-Denable-hexagon-cdsp=true",
+                   f"-Dopenblas-num-threads={android_blas_threads()}", "-Denable-test=false"]
 MESON = {
     "gpu-cuda": ["-Denable-cuda=true"],
     # FP16 is what the OpenCL kernels compute in; nntrainer's OpenCL sources
     # still warn, so the build does not stop on warnings (as upstream's
     # README_GPU.md configures build_cl).
     "gpu-opencl": ["-Denable-opencl=true", "-Denable-fp16=true", "-Dwerror=false"],
-    # Upstream's build_android.sh options for the engine (tools/package_android.sh).
-    "android-cpu": ["-Denable-hexagon-cdsp=true"],
-    "npu-hexagon": ["-Denable-hexagon-cdsp=true"],
+    # Upstream's build_android.sh options for the engine (tools/package_android.sh):
+    # the NPU bridge; four OpenBLAS threads for the CPU side, as
+    # Applications/CausalLM/LORA_TRAINING.md advises for the NPU (the script's
+    # default is one); and no test build: the Android build never builds the
+    # tests, but would still fetch googletest and define ENABLE_TEST, which
+    # gives LayerNode a member the runners, built without it, do not have.
+    "android-cpu": ANDROID_OPTIONS,
+    "npu-hexagon": ANDROID_OPTIONS,
 }
 # The GPU kernels nntrainer compiles at run time (NVRTC PTX, OpenCL binaries)
 # are cached here: a Docker volume of its own, so the first run compiles them
@@ -232,8 +257,9 @@ def has_nvidia_runtime(info: dict) -> bool:
 
 
 __all__ = [
-    "KERNEL_CACHE", "DEFAULT", "DEVICES", "DeviceError", "ENV", "LABELS", "PC_DEVICES",
-    "PHONE_DEVICES", "STATUS", "bundled", "current", "docker_args", "dockerfile", "extra_libs",
-    "has_nvidia_runtime", "label", "on_phone", "meson_options", "normalize", "on_pc",
+    "ANDROID_BLAS_ENV", "ANDROID_BLAS_THREADS", "ANDROID_OPTIONS", "DEFAULT", "DEVICES",
+    "DeviceError", "ENV", "KERNEL_CACHE", "LABELS", "PC_DEVICES", "PHONE_DEVICES", "STATUS",
+    "android_blas_threads", "bundled", "current", "docker_args", "dockerfile", "extra_libs",
+    "has_nvidia_runtime", "label", "meson_options", "normalize", "on_pc", "on_phone",
     "parse_nvidia_smi", "run_env", "run_packages", "runnable", "suffix",
 ]

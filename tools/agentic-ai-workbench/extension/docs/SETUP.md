@@ -321,6 +321,16 @@ pulled from the phone comes back with `android_bundle <review.json> import <fold
 adapter** can use it on the PC. The plans document (`docs/workbench/WORKBENCH_PLANS.md`, "How to run on
 a GPU or a phone") has the same steps.
 
+On the phone:
+- `run_on_phone.sh npu` without a prompt uses a built-in prompt of about 130 tokens. The NPU only
+  takes a prompt of 64 tokens or more, and the script says when one was shorter.
+- nntrainer writes its messages (a library that did not load, work the NPU sent back to the CPU) to
+  the phone's log, not to the output. The scripts save that log next to the output and show the
+  lines that matter.
+- The build uses 4 OpenBLAS threads, upstream's advice for NPU training. If generation on the phone
+  is slow, set `WORKBENCH_ANDROID_OPENBLAS_THREADS=1` and run both commands again: the build is
+  redone with one thread.
+
 Settings: `autoProfile` (on), `autoProfilePerLayer` (on), `runMaxNewTokens` (64), `runRepeats` (3), `runCpus`, `runMemory`, `buildHost`.
 
 ## 8. Fine-tuning (LoRA)
